@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SplitBill — Algorand</title>
+
+<!-- FIXED: Use jsdelivr CDN for more reliable UMD export -->
+<script src="https://cdn.jsdelivr.net/npm/@perawallet/connect@2.0.1/dist/umd/index.umd.min.js"></script>
+<script src="https://unpkg.com/algosdk@2.7.0/dist/browser/algosdk.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --p1:#667eea;--p2:#764ba2;--p3:#a78bfa;
+  --bg:#0d0d1a;--bg2:#13132a;--bg3:#1a1a35;
+  --card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.09);
+  --text:#f0eeff;--muted:rgba(240,238,255,0.45);
+  --green:#22d3a5;--red:#f87171;--amber:#fbbf24;--blue:#60a5fa;
+  --radius:16px;--radius-sm:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+h1,h2,h3,.brand{font-family:'Syne',sans-serif;}
+::-webkit-scrollbar{width:5px;}::-webkit-scrollbar-track{background:var(--bg2);}::-webkit-scrollbar-thumb{background:var(--p1);border-radius:10px;}
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;}
+.orb1{width:500px;height:500px;background:rgba(102,126,234,0.18);top:-100px;left:-100px;}
+.orb2{width:400px;height:400px;background:rgba(118,75,162,0.15);bottom:-80px;right:-80px;}
+.orb3{width:300px;height:300px;background:rgba(167,139,250,0.1);top:50%;left:50%;transform:translate(-50%,-50%);}
+.page{display:none;position:relative;z-index:1;}.page.active{display:block;}
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.auth-box{width:100%;max-width:440px;background:var(--bg2);border:1px solid var(--border);border-radius:24px;padding:44px 40px;animation:fadeUp .5s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+.auth-logo{text-align:center;margin-bottom:32px;}.auth-logo .icon{font-size:2.8rem;display:block;margin-bottom:8px;}
+.auth-logo h1{font-size:2rem;background:linear-gradient(135deg,var(--p1),var(--p3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.auth-logo p{color:var(--muted);font-size:.9rem;margin-top:4px;}
+.auth-tabs{display:flex;background:var(--bg3);border-radius:var(--radius-sm);padding:4px;margin-bottom:28px;}
+.auth-tab{flex:1;padding:10px;border:none;background:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.9rem;border-radius:8px;cursor:pointer;transition:.2s;}
+.auth-tab.active{background:linear-gradient(135deg,var(--p1),var(--p2));color:#fff;font-weight:500;}
+.field{margin-bottom:16px;}.field label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:6px;letter-spacing:.5px;text-transform:uppercase;}
+.field input{width:100%;padding:13px 16px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.95rem;outline:none;transition:.2s;}
+.field input:focus{border-color:var(--p1);background:rgba(102,126,234,0.07);}.field input::placeholder{color:rgba(240,238,255,0.25);}
+.btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,var(--p1),var(--p2));border:none;border-radius:var(--radius-sm);color:#fff;font-family:'Syne',sans-serif;font-size:1rem;font-weight:600;cursor:pointer;transition:.2s;margin-top:8px;}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px);}
+.btn-sm{padding:8px 18px;background:linear-gradient(135deg,var(--p1),var(--p2));border:none;border-radius:8px;color:#fff;font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;transition:.2s;}
+.btn-sm:hover{opacity:.85;}
+.btn-ghost{padding:8px 18px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;transition:.2s;}
+.btn-ghost:hover{background:rgba(255,255,255,0.08);}
+.btn-warn{padding:7px 14px;background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.3);border-radius:8px;color:var(--red);font-family:'DM Sans',sans-serif;font-size:.8rem;cursor:pointer;transition:.2s;}
+.btn-warn:hover{background:rgba(248,113,113,0.22);}
+.btn-edit{padding:7px 14px;background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);border-radius:8px;color:var(--p3);font-family:'DM Sans',sans-serif;font-size:.8rem;cursor:pointer;transition:.2s;}
+.btn-edit:hover{background:rgba(167,139,250,0.22);}
+.auth-footer{text-align:center;margin-top:20px;font-size:.85rem;color:var(--muted);}
+.lockout-banner{background:#2d0f0f;border:1px solid rgba(248,113,113,.35);color:var(--red);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:.84rem;display:none;}
+.instr-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+.instr-box{max-width:660px;width:100%;text-align:center;animation:fadeUp .5s ease;}
+.instr-box h2{font-size:2.2rem;background:linear-gradient(135deg,var(--p1),var(--p3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:10px;}
+.instr-box .sub{color:var(--muted);margin-bottom:36px;}
+.steps-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;margin-bottom:32px;}
+@media(max-width:520px){.steps-grid{grid-template-columns:1fr;}}
+.step-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px;transition:.2s;}
+.step-card:hover{border-color:rgba(102,126,234,0.35);}
+.step-num{font-family:'Syne',sans-serif;font-size:.72rem;color:var(--p3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+.step-card h4{font-family:'Syne',sans-serif;font-size:1rem;margin-bottom:4px;}.step-card p{font-size:.85rem;color:var(--muted);line-height:1.5;}
+.dash-wrap{display:flex;min-height:100vh;}
+.sidebar{width:240px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 0;position:fixed;top:0;left:0;height:100vh;z-index:100;transition:.3s;}
+.sidebar-logo{padding:0 24px 24px;border-bottom:1px solid var(--border);}
+.sidebar-logo span{font-size:1.4rem;font-weight:800;background:linear-gradient(135deg,var(--p1),var(--p3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.sidebar-logo small{display:block;font-size:.72rem;color:var(--muted);margin-top:2px;}
+.nav-section{padding:20px 16px 8px;font-size:.68rem;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 16px;margin:2px 8px;border-radius:var(--radius-sm);cursor:pointer;color:var(--muted);font-size:.88rem;transition:.2s;border:none;background:none;width:calc(100% - 16px);text-align:left;font-family:'DM Sans',sans-serif;}
+.nav-item:hover{background:rgba(255,255,255,0.05);color:var(--text);}
+.nav-item.active{background:linear-gradient(135deg,rgba(102,126,234,0.2),rgba(118,75,162,0.2));color:var(--p3);border:1px solid rgba(102,126,234,0.2);}
+.nav-item .ni{font-size:1rem;width:20px;text-align:center;}
+.sidebar-bottom{margin-top:auto;padding:16px 8px;border-top:1px solid var(--border);}
+.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--p1),var(--p2));display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;flex-shrink:0;color:#fff;}
+.user-chip{display:flex;align-items:center;gap:10px;padding:10px 12px;}
+.user-info small{display:block;font-size:.7rem;color:var(--muted);}
+.dash-main{margin-left:240px;flex:1;padding:32px;min-height:100vh;}
+@media(max-width:768px){.sidebar{transform:translateX(-100%);}.sidebar.open{transform:translateX(0);}.dash-main{margin-left:0;padding:16px;}}
+.dash-section{display:none;}.dash-section.active{display:block;animation:fadeUp .3s ease;}
+.section-header{margin-bottom:28px;}.section-header h2{font-size:1.8rem;font-weight:700;}.section-header p{color:var(--muted);font-size:.88rem;margin-top:4px;}
+.glass-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:24px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px;transition:.2s;}
+.stat-card:hover{border-color:rgba(102,126,234,0.3);}
+.stat-card .label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;}
+.stat-card .val{font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:700;}
+.stat-card .val.green{color:var(--green);}.stat-card .val.red{color:var(--red);}.stat-card .val.purple{color:var(--p3);}.stat-card .val.blue{color:var(--blue);}
+.stat-card .delta{font-size:.78rem;margin-top:4px;color:var(--muted);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:600px){.form-row{grid-template-columns:1fr;}}
+.form-group{margin-bottom:14px;}.form-group label{display:block;font-size:.75rem;color:var(--muted);margin-bottom:6px;letter-spacing:.5px;text-transform:uppercase;}
+.form-group input,.form-group select{width:100%;padding:11px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.9rem;outline:none;transition:.2s;}
+.form-group input:focus,.form-group select:focus{border-color:var(--p1);}
+.form-group input::placeholder{color:rgba(240,238,255,0.2);}
+.form-group select option{background:var(--bg3);}
+.member-row{display:grid;grid-template-columns:1fr 90px 36px;gap:8px;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;}
+.member-row input{background:none;border:none;padding:4px 0;font-size:.88rem;color:var(--text);font-family:'DM Sans',sans-serif;}
+.member-row input:focus{outline:none;border-bottom:1px solid var(--p1);}
+.member-row input::placeholder{color:rgba(240,238,255,0.2);}
+.del-btn{background:none;border:none;color:var(--red);cursor:pointer;font-size:.95rem;padding:4px;border-radius:6px;transition:.2s;}
+.del-btn:hover{background:rgba(248,113,113,0.1);}
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:500;}
+.badge-active{background:rgba(251,191,36,0.12);color:var(--amber);border:1px solid rgba(251,191,36,0.25);}
+.badge-settled{background:rgba(34,211,165,0.1);color:var(--green);border:1px solid rgba(34,211,165,0.2);}
+.badge-paid{background:rgba(34,211,165,0.1);color:var(--green);}
+.badge-pending{background:rgba(251,191,36,0.1);color:var(--amber);}
+.badge-asa{background:rgba(96,165,250,0.12);color:var(--blue);border:1px solid rgba(96,165,250,0.25);}
+.bill-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:14px;transition:.2s;}
+.bill-card:hover{border-color:rgba(102,126,234,0.3);}
+.bill-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+.bill-title-text{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;}
+.bill-meta{color:var(--muted);font-size:.8rem;margin-top:3px;}
+.progress-track{background:rgba(255,255,255,0.07);border-radius:10px;height:5px;margin:12px 0 6px;}
+.progress-fill{height:5px;border-radius:10px;background:linear-gradient(90deg,var(--p1),var(--p3));transition:.4s;}
+.member-list{margin-top:12px;display:flex;flex-direction:column;gap:7px;}
+.member-item{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg3);border-radius:var(--radius-sm);}
+.member-item-name{font-size:.88rem;font-weight:500;}.member-item-amount{font-size:.76rem;color:var(--muted);margin-top:1px;}
+.payer-banner{background:linear-gradient(135deg,rgba(34,211,165,0.1),rgba(102,126,234,0.1));border:1px solid rgba(34,211,165,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:10px;font-size:.83rem;}
+.payer-banner strong{color:var(--green);}
+.debt-flow{background:var(--bg3);border:1px solid rgba(248,113,113,0.2);border-radius:var(--radius-sm);padding:10px 14px;margin-top:6px;}
+.debt-arrow{display:flex;align-items:center;gap:6px;font-size:.82rem;padding:4px 0;}
+.debt-arrow .from{color:var(--red);}.debt-arrow .arrow{color:var(--muted);}.debt-arrow .to{color:var(--green);}.debt-arrow .amt{color:var(--p3);font-weight:600;margin-left:auto;}
+.wallet-tabs{display:flex;gap:4px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px;margin-bottom:22px;flex-wrap:wrap;}
+.wallet-tab{flex:1;min-width:90px;padding:9px 14px;border:none;background:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.85rem;border-radius:8px;cursor:pointer;transition:.2s;white-space:nowrap;}
+.wallet-tab.active{background:linear-gradient(135deg,var(--p1),var(--p2));color:#fff;font-weight:500;}
+.wallet-panel{display:none;}.wallet-panel.active{display:block;animation:fadeUp .3s ease;}
+.wallet-hero{background:linear-gradient(135deg,var(--p1),var(--p2));border-radius:var(--radius);padding:26px;margin-bottom:22px;position:relative;overflow:hidden;}
+.wallet-hero::before{content:'';position:absolute;top:-40px;right:-40px;width:200px;height:200px;background:rgba(255,255,255,0.07);border-radius:50%;}
+.wallet-hero::after{content:'';position:absolute;bottom:-50px;left:40px;width:140px;height:140px;background:rgba(255,255,255,0.05);border-radius:50%;}
+.wallet-hero-label{font-size:.78rem;opacity:.7;text-transform:uppercase;letter-spacing:1px;position:relative;z-index:1;}
+.wallet-hero-amount{font-family:'Syne',sans-serif;font-size:2.6rem;font-weight:800;margin:5px 0;position:relative;z-index:1;}
+.wallet-hero-addr{font-size:.76rem;opacity:.6;font-family:monospace;position:relative;z-index:1;}
+.wallet-hero-btns{display:flex;gap:10px;margin-top:16px;position:relative;z-index:1;flex-wrap:wrap;}
+.wbtn{padding:9px 18px;border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;transition:.2s;font-weight:500;background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.3);}
+.wbtn:hover{background:rgba(255,255,255,0.28);}
+.connect-bar{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px;}
+.connect-bar p{font-size:.83rem;color:var(--muted);margin-top:3px;}
+.dot-live{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:6px;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.tx-row{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;transition:.2s;}
+.tx-row:hover{border-color:rgba(102,126,234,0.3);}
+.tx-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0;margin-right:12px;}
+.tx-left{display:flex;align-items:center;}
+.tx-info strong{font-size:.88rem;}.tx-info small{display:block;color:var(--muted);font-size:.74rem;margin-top:2px;}
+.tx-amount{font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;}
+.savings-hero{background:linear-gradient(135deg,rgba(102,126,234,0.15),rgba(118,75,162,0.15));border:1px solid rgba(102,126,234,0.2);border-radius:var(--radius);padding:26px;margin-bottom:20px;}
+.savings-big{font-family:'Syne',sans-serif;font-size:2.8rem;font-weight:800;background:linear-gradient(135deg,var(--p1),var(--p3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.goal-bar-track{background:rgba(255,255,255,0.08);border-radius:10px;height:7px;margin:8px 0;}
+.goal-bar-fill{height:7px;border-radius:10px;background:linear-gradient(90deg,var(--green),var(--p3));transition:.4s;}
+.savings-goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:18px;}
+.goal-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px;transition:.2s;}
+.goal-card:hover{border-color:rgba(102,126,234,0.3);}
+.goal-name{font-family:'Syne',sans-serif;font-weight:600;font-size:.95rem;margin-bottom:3px;}.goal-meta{font-size:.8rem;color:var(--muted);}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:500;display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);}
+.modal-overlay.open{display:flex;}
+.modal-box{background:var(--bg2);border:1px solid var(--border);border-radius:24px;padding:30px;width:100%;max-width:540px;max-height:88vh;overflow-y:auto;animation:fadeUp .3s ease;}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;}
+.modal-header h3{font-family:'Syne',sans-serif;font-size:1.2rem;}
+.close-btn{background:none;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer;line-height:1;transition:.2s;}
+.close-btn:hover{color:var(--text);}
+.toast{position:fixed;top:20px;right:20px;z-index:9999;padding:13px 18px;border-radius:var(--radius-sm);font-size:.88rem;max-width:320px;animation:slideIn .3s ease;box-shadow:0 8px 32px rgba(0,0,0,.35);}
+.toast.success{background:#0f2d20;border:1px solid rgba(34,211,165,.35);color:var(--green);}
+.toast.error{background:#2d0f0f;border:1px solid rgba(248,113,113,.35);color:var(--red);}
+.toast.info{background:#0f1f2d;border:1px solid rgba(96,165,250,.35);color:var(--blue);}
+@keyframes slideIn{from{opacity:0;transform:translateX(28px);}to{opacity:1;transform:translateX(0);}}
+.empty-state{text-align:center;padding:48px 20px;color:var(--muted);}
+.empty-state .icon{font-size:2.4rem;display:block;margin-bottom:10px;}.empty-state p{font-size:.88rem;}
+.divider{border:none;border-top:1px solid var(--border);margin:18px 0;}
+.mobile-header{display:none;background:var(--bg2);border-bottom:1px solid var(--border);padding:13px 18px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+@media(max-width:768px){.mobile-header{display:flex;}}
+.hamburger{background:none;border:none;color:var(--text);font-size:1.3rem;cursor:pointer;}
+.share-hint{font-size:.78rem;margin:8px 0 12px;transition:.2s;}
+.admin-badge{background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(248,113,113,0.1));border:1px solid rgba(251,191,36,0.3);color:var(--amber);padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600;letter-spacing:.5px;}
+.admin-table{width:100%;border-collapse:collapse;font-size:.85rem;}
+.admin-table th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.8px;}
+.admin-table td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.04);}
+.admin-table tr:hover td{background:rgba(255,255,255,0.02);}
+.admin-stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;text-align:center;}
+.admin-stat-val{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;color:var(--p3);}
+.admin-stat-label{font-size:.78rem;color:var(--muted);margin-top:4px;}
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;}
+.info-box{background:linear-gradient(135deg,rgba(102,126,234,0.08),rgba(118,75,162,0.08));border:1px solid rgba(102,126,234,0.2);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:16px;font-size:.83rem;color:var(--muted);}
+.info-box strong{color:var(--p3);}
+.algo-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(34,211,165,0.1);border:1px solid rgba(34,211,165,0.3);border-radius:20px;padding:4px 12px;font-size:.75rem;color:var(--green);font-weight:600;}
+.txid-link{font-size:.72rem;color:var(--p3);text-decoration:none;word-break:break-all;}
+.txid-link:hover{text-decoration:underline;}
+.network-pill{background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.3);color:var(--amber);padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600;}
+.confirm-box{background:var(--bg2);border:1px solid var(--border);border-radius:24px;padding:30px;width:100%;max-width:400px;animation:fadeUp .3s ease;text-align:center;}
+.confirm-box h3{font-family:'Syne',sans-serif;font-size:1.15rem;margin-bottom:10px;}
+.confirm-box p{color:var(--muted);font-size:.88rem;margin-bottom:22px;line-height:1.6;}
+.confirm-btns{display:flex;gap:10px;justify-content:center;}
+.asa-card{background:var(--bg3);border:1px solid rgba(96,165,250,0.2);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;}
+.asa-card .asa-name{font-size:.9rem;font-weight:500;}
+.asa-card .asa-id{font-size:.72rem;color:var(--muted);font-family:monospace;}
+.asa-card .asa-bal{font-family:'Syne',sans-serif;font-size:.95rem;color:var(--blue);}
+.optin-badge{background:rgba(34,211,165,0.1);color:var(--green);border:1px solid rgba(34,211,165,0.2);padding:2px 8px;border-radius:12px;font-size:.7rem;}
+.optin-needed{background:rgba(251,191,36,0.1);color:var(--amber);border:1px solid rgba(251,191,36,0.2);padding:2px 8px;border-radius:12px;font-size:.7rem;cursor:pointer;}
+.share-panel{background:var(--bg3);border:1px solid rgba(102,126,234,0.25);border-radius:var(--radius-sm);padding:14px;margin-top:10px;}
+.share-url{font-family:monospace;font-size:.75rem;color:var(--p3);word-break:break-all;background:var(--bg);border-radius:6px;padding:8px 10px;margin:8px 0;border:1px solid var(--border);}
+.qr-placeholder{width:100px;height:100px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 8px;}
+.chain-verify{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;color:var(--green);}
+.chain-verify-pending{color:var(--amber);}
+.asset-tabs{display:flex;gap:4px;margin-bottom:14px;}
+.asset-tab{padding:6px 14px;border:1px solid var(--border);border-radius:20px;background:none;color:var(--muted);font-size:.8rem;cursor:pointer;transition:.2s;font-family:'DM Sans',sans-serif;}
+.asset-tab.active{background:linear-gradient(135deg,var(--p1),var(--p2));color:#fff;border-color:transparent;}
+.shared-bill-banner{background:linear-gradient(135deg,rgba(96,165,250,0.1),rgba(102,126,234,0.1));border:1px solid rgba(96,165,250,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:12px;font-size:.83rem;color:var(--blue);}
+
+/* ── PERA WALLET STATUS INDICATOR ── */
+.pera-status{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(34,211,165,0.06);border:1px solid rgba(34,211,165,0.2);border-radius:var(--radius-sm);margin-bottom:14px;font-size:.82rem;}
+.pera-status.disconnected{background:rgba(251,191,36,0.06);border-color:rgba(251,191,36,0.2);color:var(--amber);}
+.pera-status.connected{color:var(--green);}
+
+/* ── HTTP WARNING BANNER ── */
+.http-warn{background:#2d1f0f;border:1px solid rgba(251,191,36,.35);color:var(--amber);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:16px;font-size:.83rem;line-height:1.5;display:none;}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div>
+
+<!-- INSTRUCTIONS -->
+<div class="page active" id="page-instructions">
+  <div class="instr-wrap">
+    <div class="instr-box">
+      <div style="font-size:3rem;margin-bottom:12px;">💰</div>
+      <h2>Welcome to SplitBill</h2>
+      <p class="sub">Transparent group bill splitting on Algorand blockchain</p>
+      <div style="display:flex;justify-content:center;gap:10px;margin-bottom:24px;flex-wrap:wrap;">
+        <span class="algo-badge">⚡ Algorand TestNet</span>
+        <span class="algo-badge">🪙 ALGO + ASA Support</span>
+        <span class="algo-badge">🔗 On-Chain Verified</span>
+        <span class="algo-badge">🔀 Bill Sharing</span>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card"><div class="step-num">Step 01</div><h4>Create Account</h4><p>Register with name and email. Passwords are SHA-256 hashed before storage.</p></div>
+        <div class="step-card"><div class="step-num">Step 02</div><h4>Connect Wallet</h4><p>Link your Algorand wallet via Pera Wallet (mobile app + QR scan). Demo mode available for testing without real transactions.</p></div>
+        <div class="step-card"><div class="step-num">Step 03</div><h4>Create Bills</h4><p>Add group bills in ALGO or any ASA token. Set who paid upfront and their wallet address.</p></div>
+        <div class="step-card"><div class="step-num">Step 04</div><h4>Share Bills</h4><p>Get a shareable link or QR code. Other members open it directly to pay their share.</p></div>
+        <div class="step-card"><div class="step-num">Step 05</div><h4>On-Chain Payment</h4><p>Payments go directly on Algorand. TX is chain-verified before marking as settled.</p></div>
+        <div class="step-card"><div class="step-num">Step 06</div><h4>ASA Support</h4><p>Split in USDC, gALGO, or any ASA. Automatic opt-in check before sending tokens.</p></div>
+      </div>
+      <button class="btn-primary" style="max-width:240px;margin:0 auto;display:block;" onclick="showPage('page-auth')">Get Started →</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH -->
+<div class="page" id="page-auth">
+  <div class="auth-wrap">
+    <div class="auth-box">
+      <div class="auth-logo"><span class="icon">💰</span><h1>SplitBill</h1><p>Algorand-powered bill splitting</p></div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+        <button class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+      </div>
+      <div id="auth-login">
+        <div class="lockout-banner" id="lockout-banner"></div>
+        <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="you@email.com" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+        <div class="field"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+        <button class="btn-primary" id="login-btn" onclick="doLogin()">Sign In</button>
+        <div class="auth-footer">No account? <a href="#" onclick="switchAuthTab('register')" style="color:var(--p3);">Register free</a></div>
+      </div>
+      <div id="auth-register" style="display:none;">
+        <div class="field"><label>Full Name</label><input type="text" id="reg-name" placeholder="Your Name"/></div>
+        <div class="field"><label>Email</label><input type="email" id="reg-email" placeholder="you@email.com"/></div>
+        <div class="field"><label>Password</label><input type="password" id="reg-pass" placeholder="Min 6 characters"/></div>
+        <button class="btn-primary" onclick="doRegister()">Create Account</button>
+        <div class="auth-footer">Have an account? <a href="#" onclick="switchAuthTab('login')" style="color:var(--p3);">Sign in</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page" id="page-dashboard">
+  <div class="mobile-header">
+    <button class="hamburger" onclick="toggleSidebar()">☰</button>
+    <span style="font-family:'Syne',sans-serif;font-weight:800;background:linear-gradient(135deg,var(--p1),var(--p3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">SplitBill</span>
+    <div class="avatar" id="mob-avatar" style="width:30px;height:30px;font-size:.75rem;">?</div>
+  </div>
+  <div class="dash-wrap">
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-logo"><span>SplitBill</span><small id="sidebar-net-label">Algorand TestNet</small></div>
+      <div class="nav-section">Menu</div>
+      <button class="nav-item active" data-sec="overview"   onclick="showSection('overview')"><span class="ni">🏠</span>Overview</button>
+      <button class="nav-item"         data-sec="wallet"    onclick="showSection('wallet')"><span class="ni">👛</span>Check Wallet</button>
+      <button class="nav-item"         data-sec="bills"     onclick="showSection('bills')"><span class="ni">📋</span>Bills</button>
+      <button class="nav-item"         data-sec="savings"   onclick="showSection('savings')"><span class="ni">🏦</span>Savings</button>
+      <button class="nav-item"         data-sec="history"   onclick="showSection('history')"><span class="ni">📜</span>History</button>
+      <button class="nav-item" id="nav-admin" data-sec="admin" onclick="showSection('admin')" style="display:none;"><span class="ni">🛡️</span>Admin Panel</button>
+      <div class="sidebar-bottom">
+        <div class="user-chip">
+          <div class="avatar" id="sidebar-avatar">?</div>
+          <div class="user-info"><span id="sidebar-name" style="font-size:.86rem;font-weight:500;">—</span><small id="sidebar-email">—</small></div>
+        </div>
+        <button class="nav-item" style="margin-top:6px;" onclick="doLogout()"><span class="ni">🚪</span>Logout</button>
+      </div>
+    </nav>
+    <main class="dash-main">
+
+      <!-- OVERVIEW -->
+      <div class="dash-section active" id="section-overview">
+        <div class="section-header"><h2>Overview</h2><p id="greeting">Welcome back!</p></div>
+        <div class="stat-grid" id="ov-stats"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
+          <div class="glass-card"><h3 style="font-size:.95rem;margin-bottom:14px;">Recent Bills</h3><div id="ov-bills"></div></div>
+          <div class="glass-card"><h3 style="font-size:.95rem;margin-bottom:14px;">Recent Transactions</h3><div id="ov-txs"></div></div>
+        </div>
+      </div>
+
+      <!-- WALLET -->
+      <div class="dash-section" id="section-wallet">
+        <div class="section-header">
+          <h2>Check Wallet</h2>
+          <p>Manage your Algorand wallet — ALGO &amp; ASA balances <span class="network-pill" id="net-pill" style="margin-left:8px;">TestNet</span></p>
+        </div>
+
+        <!-- HTTP warning (shown when file:// protocol) -->
+        <div class="http-warn" id="http-warn">
+          ⚠️ <strong>Pera Wallet requires HTTP.</strong> You're opening this file directly. Run a local server first:<br/>
+          <code style="background:rgba(0,0,0,0.3);padding:2px 8px;border-radius:4px;font-size:.8rem;">python -m http.server 8080</code>
+          then open <code style="background:rgba(0,0,0,0.3);padding:2px 8px;border-radius:4px;font-size:.8rem;">http://localhost:8080</code>
+          — or use <strong>Demo Mode</strong> to test without a wallet.
+        </div>
+
+        <div class="connect-bar" id="connect-bar">
+          <div><strong id="cbar-title">Wallet not connected</strong><p id="cbar-sub">Connect Algorand wallet via Pera Wallet mobile app (scan QR code)</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-sm" id="cbar-btn" onclick="connectWallet()">📱 Connect Pera Wallet</button>
+            <button class="btn-ghost" onclick="connectDemoWallet()">🧪 Demo Mode</button>
+          </div>
+        </div>
+
+        <div class="wallet-hero" id="wallet-hero" style="display:none;">
+          <div class="wallet-hero-label">Account Balance <span id="hero-network" style="opacity:.7;font-size:.7rem;"></span></div>
+          <div class="wallet-hero-amount" id="hero-amount">0.0000 ALGO</div>
+          <div class="wallet-hero-addr" id="hero-addr"></div>
+          <div class="wallet-hero-btns">
+            <button class="wbtn" onclick="refreshBalance()">↻ Refresh</button>
+            <button class="wbtn" onclick="openModal('modal-send')">↗ Send</button>
+            <button class="wbtn" onclick="openExplorer()">🔍 Explorer</button>
+            <button class="wbtn" onclick="loadASABalances()">🪙 Load ASAs</button>
+            <button class="wbtn" onclick="disconnectWallet()">🔌 Disconnect</button>
+          </div>
+        </div>
+        <div class="wallet-tabs" id="wallet-subtabs">
+          <button class="wallet-tab active" onclick="switchWalletTab('balance',0)">💰 Balance</button>
+          <button class="wallet-tab" onclick="switchWalletTab('asa',1)">🪙 ASA Tokens</button>
+          <button class="wallet-tab" onclick="switchWalletTab('transactions',2)">↔ Transactions</button>
+          <button class="wallet-tab" onclick="switchWalletTab('owe',3)">📊 Owe / Owed</button>
+          <button class="wallet-tab" onclick="switchWalletTab('payments',4)">💳 Payments</button>
+        </div>
+        <div class="wallet-panel active" id="wp-balance"><div class="stat-grid" id="w-bal-stats"></div></div>
+        <div class="wallet-panel" id="wp-asa">
+          <div class="info-box">🪙 <strong>Algorand Standard Assets (ASAs)</strong> — Your opted-in tokens appear here. You can split bills in any ASA. Recipients must be opted in before receiving.</div>
+          <div id="asa-list"><div class="empty-state"><span class="icon">🪙</span><p>Click "Load ASAs" in wallet header to fetch your token balances</p></div></div>
+          <div style="margin-top:14px;">
+            <h4 style="font-size:.9rem;margin-bottom:10px;font-family:'Syne',sans-serif;">Opt-In to a New ASA</h4>
+            <div style="display:flex;gap:8px;">
+              <input type="number" id="optin-asa-id" placeholder="ASA ID (e.g. 31566704 for USDC)" style="flex:1;padding:11px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.9rem;outline:none;"/>
+              <button class="btn-sm" onclick="optInToASA()">Opt In</button>
+            </div>
+          </div>
+        </div>
+        <div class="wallet-panel" id="wp-transactions"><div id="w-tx-list"></div></div>
+        <div class="wallet-panel" id="wp-owe">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div class="glass-card"><h3 style="font-size:.9rem;color:var(--red);margin-bottom:12px;">You Owe 💸</h3><div id="owe-list"></div></div>
+            <div class="glass-card"><h3 style="font-size:.9rem;color:var(--green);margin-bottom:12px;">Owed to You 💰</h3><div id="owed-list"></div></div>
+          </div>
+        </div>
+        <div class="wallet-panel" id="wp-payments"><div id="pay-list"></div></div>
+      </div>
+
+      <!-- BILLS -->
+      <div class="dash-section" id="section-bills">
+        <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+          <div><h2>Bills</h2><p>Create and manage group bills — shareable with anyone</p></div>
+          <button class="btn-sm" onclick="openNewBillModal()">+ New Bill</button>
+        </div>
+        <div id="shared-bills-section"></div>
+        <div id="bills-container"></div>
+      </div>
+
+      <!-- SAVINGS -->
+      <div class="dash-section" id="section-savings">
+        <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+          <div><h2>Savings</h2><p>Set and track your ALGO savings goals</p></div>
+          <button class="btn-sm" onclick="openModal('modal-goal')">+ New Goal</button>
+        </div>
+        <div class="savings-hero">
+          <div style="font-size:.76rem;opacity:.65;text-transform:uppercase;letter-spacing:1px;">Total Saved</div>
+          <div class="savings-big" id="sav-total">0.00 ALGO</div>
+          <div style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);"><span>Overall goal progress</span><span id="sav-pct">0%</span></div>
+            <div class="goal-bar-track"><div class="goal-bar-fill" id="sav-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <h3 style="font-family:'Syne',sans-serif;font-size:.95rem;margin-bottom:14px;">Your Goals</h3>
+        <div class="savings-goals" id="goals-list"></div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="dash-section" id="section-history">
+        <div class="section-header"><h2>Transaction History</h2><p>All bill payments and wallet activity — with on-chain verification status</p></div>
+        <div style="display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap;">
+          <button class="wallet-tab active" onclick="filterHist('all',this)">All</button>
+          <button class="wallet-tab" onclick="filterHist('out',this)">Payments Made</button>
+          <button class="wallet-tab" onclick="filterHist('in',this)">Received</button>
+          <button class="wallet-tab" onclick="filterHist('bill',this)">Bill Activity</button>
+        </div>
+        <div id="hist-list"></div>
+      </div>
+
+      <!-- ADMIN -->
+      <div class="dash-section" id="section-admin">
+        <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div><h2>Admin Panel <span class="admin-badge">ADMIN</span></h2><p>Monitor all users, bills and transactions</p></div>
+        </div>
+        <div class="admin-grid" id="admin-stats"></div>
+        <div class="glass-card" style="margin-bottom:18px;"><h3 style="font-size:.95rem;margin-bottom:16px;">All Users</h3><div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>User</th><th>Email</th><th>Bills</th><th>Transactions</th><th>Joined</th></tr></thead><tbody id="admin-users-body"></tbody></table></div></div>
+        <div class="glass-card" style="margin-bottom:18px;"><h3 style="font-size:.95rem;margin-bottom:16px;">All Bills</h3><div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Title</th><th>Creator</th><th>Asset</th><th>Amount</th><th>Members</th><th>Status</th></tr></thead><tbody id="admin-bills-body"></tbody></table></div></div>
+        <div class="glass-card"><h3 style="font-size:.95rem;margin-bottom:16px;">All Transactions <span style="font-size:.75rem;color:var(--muted);font-weight:400;">— Click TX ID to view on Algorand Explorer</span></h3><div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>User</th><th>Label</th><th>Amount</th><th>Type</th><th>Chain Verified</th><th>TX ID</th><th>Date</th></tr></thead><tbody id="admin-txs-body"></tbody></table></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-bill">
+  <div class="modal-box">
+    <div class="modal-header"><h3 id="bill-modal-title">Create New Bill</h3><button class="close-btn" onclick="closeModal('modal-bill')">×</button></div>
+    <input type="hidden" id="b-edit-id"/>
+    <div class="form-group"><label>Bill Title</label><input type="text" id="b-title" placeholder="e.g. Dinner at Taj"/></div>
+    <div class="form-row">
+      <div class="form-group"><label>Total Amount</label><input type="number" id="b-amount" placeholder="5.00" step="0.001" min="0" oninput="updShare()"/></div>
+      <div class="form-group">
+        <label>Asset</label>
+        <select id="b-asset" onchange="onAssetChange()">
+          <option value="ALGO">ALGO (native)</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" id="asa-id-group" style="display:none;">
+      <label>ASA ID</label>
+      <input type="number" id="b-asa-id" placeholder="e.g. 31566704 for USDC" oninput="fetchASAInfo()"/>
+      <div id="asa-info-display" style="font-size:.76rem;color:var(--muted);margin-top:4px;"></div>
+    </div>
+    <div class="form-group">
+      <label>Who Paid Upfront?</label>
+      <select id="b-payer" onchange="togglePayerAddrField()"><option value="">— No upfront payer —</option></select>
+    </div>
+    <div class="form-group" id="payer-addr-group" style="display:none;">
+      <label>Payer's Algorand Wallet Address</label>
+      <input type="text" id="b-payer-addr" placeholder="58-character Algorand address" style="font-family:monospace;font-size:.82rem;"/>
+      <div style="font-size:.74rem;color:var(--muted);margin-top:4px;">Others send directly to this address when settling.</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <label style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Members &amp; Shares</label>
+      <button class="btn-ghost" style="padding:5px 12px;font-size:.78rem;" onclick="addMemberRow()">+ Add Member</button>
+    </div>
+    <div id="members-list">
+      <div class="member-row">
+        <input type="text" placeholder="Name" class="mn" oninput="syncPayerDropdown();updShare()"/>
+        <input type="number" placeholder="Share %" class="ms" min="0" max="100" oninput="updShare()"/>
+        <button class="del-btn" onclick="delMember(this)">✕</button>
+      </div>
+    </div>
+    <div class="share-hint" id="share-hint" style="color:var(--muted);">Total share: 0%</div>
+    <div id="b-split-preview" style="margin-bottom:12px;"></div>
+    <button class="btn-primary" id="bill-save-btn" onclick="saveBill()">✨ Create Bill</button>
+  </div>
+</div>
+
+<!-- SHARE BILL MODAL -->
+<div class="modal-overlay" id="modal-share">
+  <div class="modal-box">
+    <div class="modal-header"><h3>Share Bill</h3><button class="close-btn" onclick="closeModal('modal-share')">×</button></div>
+    <div class="info-box">Share this link with bill members so they can view and pay their share directly — no account required.</div>
+    <div class="form-group"><label>Shareable Link</label><div class="share-url" id="share-url-display">—</div></div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <button class="btn-sm" onclick="copyShareLink()">📋 Copy Link</button>
+      <button class="btn-ghost" onclick="openShareLink()">🔗 Open Link</button>
+    </div>
+    <div class="qr-placeholder" id="qr-container">📱</div>
+    <p style="text-align:center;font-size:.78rem;color:var(--muted);margin-top:6px;">QR code for easy mobile sharing</p>
+    <div id="share-members-preview" style="margin-top:14px;"></div>
+  </div>
+</div>
+
+<!-- SHARED BILL VIEW MODAL -->
+<div class="modal-overlay" id="modal-shared-view">
+  <div class="modal-box" style="max-width:580px;">
+    <div class="modal-header"><h3>Pay Your Share</h3><button class="close-btn" onclick="closeModal('modal-shared-view')">×</button></div>
+    <div id="shared-bill-content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-goal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>New Savings Goal</h3><button class="close-btn" onclick="closeModal('modal-goal')">×</button></div>
+    <div class="form-group"><label>Goal Name</label><input type="text" id="g-name" placeholder="e.g. Trip to Goa"/></div>
+    <div class="form-row">
+      <div class="form-group"><label>Target (ALGO)</label><input type="number" id="g-target" placeholder="100" min="0"/></div>
+      <div class="form-group"><label>Already Saved (ALGO)</label><input type="number" id="g-saved" placeholder="0" min="0"/></div>
+    </div>
+    <div class="form-group"><label>Deadline (optional)</label><input type="date" id="g-deadline"/></div>
+    <button class="btn-primary" onclick="createGoal()">Save Goal</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-send">
+  <div class="modal-box">
+    <div class="modal-header"><h3>Send Payment</h3><button class="close-btn" onclick="closeModal('modal-send')">×</button></div>
+    <div class="info-box" id="send-mode-info">💡 Transactions go <strong>on-chain</strong> to Algorand TestNet</div>
+    <div class="form-group"><label>Asset to Send</label>
+      <select id="s-asset" onchange="onSendAssetChange()">
+        <option value="ALGO">ALGO (native)</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Recipient Address</label><input type="text" id="s-addr" placeholder="Algorand wallet address (58 chars)"/></div>
+    <div class="form-group"><label>Amount</label><input type="number" id="s-amt" placeholder="0.00" step="0.001" min="0.001"/></div>
+    <div class="form-group"><label>Note (optional)</label><input type="text" id="s-note" placeholder="e.g. Dinner share"/></div>
+    <div id="send-optin-check" style="margin-bottom:10px;"></div>
+    <button class="btn-primary" onclick="sendAlgo()">Send Payment</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-confirm">
+  <div class="confirm-box">
+    <h3 id="confirm-title">Confirm Payment</h3>
+    <p id="confirm-body"></p>
+    <div class="confirm-btns">
+      <button class="btn-ghost" onclick="closeModal('modal-confirm');confirmResolve(false)">Cancel</button>
+      <button class="btn-primary" style="width:auto;padding:12px 28px;" onclick="closeModal('modal-confirm');confirmResolve(true)">Confirm ✓</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════════
+const ALGOD_SERVER  = 'https://testnet-api.algonode.cloud';
+const ALGOD_PORT    = 443;
+const ALGOD_TOKEN   = '';
+const INDEXER_URL   = 'https://testnet-idx.algonode.cloud';
+const EXPLORER_BASE = 'https://testnet.explorer.perawallet.app/tx/';
+const NETWORK       = 'TestNet';
+
+let algodClient = null;
+function getAlgodClient() {
+  if (!algodClient && typeof algosdk !== 'undefined')
+    algodClient = new algosdk.Algodv2(ALGOD_TOKEN, ALGOD_SERVER, ALGOD_PORT);
+  return algodClient;
+}
+
+// ════════════════════════════════════════════
+// PASSWORD HASHING
+// ════════════════════════════════════════════
+async function hashPassword(password) {
+  const data = new TextEncoder().encode(password + 'sb_salt_2024');
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ════════════════════════════════════════════
+// LOCKOUT
+// ════════════════════════════════════════════
+const MAX_ATTEMPTS = 5, LOCKOUT_MS = 15*60*1000;
+function getLockout(e){ try{return JSON.parse(sessionStorage.getItem('lo_'+e))||{count:0,until:0};}catch{return{count:0,until:0};} }
+function setLockout(e,d){ sessionStorage.setItem('lo_'+e,JSON.stringify(d)); }
+function recordFail(e){ const l=getLockout(e); l.count=(l.count||0)+1; if(l.count>=MAX_ATTEMPTS)l.until=Date.now()+LOCKOUT_MS; setLockout(e,l); return l; }
+function clearLockout(e){ sessionStorage.removeItem('lo_'+e); }
+function showLockoutBanner(m){ const b=document.getElementById('lockout-banner'); if(b){b.textContent=m;b.style.display='block';} }
+function hideLockoutBanner(){ const b=document.getElementById('lockout-banner'); if(b)b.style.display='none'; }
+
+// ════════════════════════════════════════════
+// CONFIRM DIALOG
+// ════════════════════════════════════════════
+let confirmResolve = ()=>{};
+function showConfirm(title, body){
+  return new Promise(resolve=>{
+    confirmResolve=resolve;
+    document.getElementById('confirm-title').textContent=title;
+    document.getElementById('confirm-body').textContent=body;
+    openModal('modal-confirm');
+  });
+}
+
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+const ADMIN_EMAIL_KEY='YWRtaW5Ac3BsaXRiaWxsLmNvbQ==';
+const ADMIN_TOKEN_KEY='YWRtaW4xMjM=';
+
+let currentUser=null, walletConnected=false, walletAddr='', walletBal=0, isDemoMode=false;
+let peraWallet=null;
+let asaBalances={};
+let currentShareBillId=null;
+
+const db={
+  get:(k,d)=>{ try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;} },
+  set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))
+};
+
+function billsKey(email){ return 'sb_bills_'+(email||(currentUser&&currentUser.email)||'anon'); }
+
+// ════════════════════════════════════════════
+// CHECK HTTP vs FILE PROTOCOL
+// ════════════════════════════════════════════
+function checkProtocol(){
+  const isFile = window.location.protocol === 'file:';
+  const warn = document.getElementById('http-warn');
+  if(warn) warn.style.display = isFile ? 'block' : 'none';
+  return isFile;
+}
+
+// ════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════
+function showPage(id){ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+function showSection(name){
+  if(name==='admin'&&!isAdmin()){toast('Access denied','error');return;}
+  document.querySelectorAll('.dash-section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('section-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item[data-sec]').forEach(n=>n.classList.remove('active'));
+  const btn=document.querySelector(`.nav-item[data-sec="${name}"]`); if(btn)btn.classList.add('active');
+  const renders={overview:renderOverview,wallet:renderWallet,bills:renderBills,savings:renderSavings,history:()=>renderHist('all'),admin:renderAdmin};
+  if(renders[name])renders[name]();
+  if(name==='wallet')checkProtocol();
+  if(window.innerWidth<=768)document.getElementById('sidebar').classList.remove('open');
+}
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o)o.classList.remove('open'); }));
+
+// ════════════════════════════════════════════
+// AUTH
+// ════════════════════════════════════════════
+function switchAuthTab(tab){
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>t.classList.toggle('active',i===(tab==='login'?0:1)));
+  document.getElementById('auth-login').style.display=tab==='login'?'block':'none';
+  document.getElementById('auth-register').style.display=tab==='register'?'block':'none';
+  hideLockoutBanner();
+}
+
+async function doRegister(){
+  const name=document.getElementById('reg-name').value.trim();
+  const email=document.getElementById('reg-email').value.trim().toLowerCase();
+  const pass=document.getElementById('reg-pass').value;
+  if(!name||!email||!pass){toast('Fill in all fields','error');return;}
+  if(pass.length<6){toast('Password needs 6+ characters','error');return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Enter a valid email address','error');return;}
+  if(btoa(email)===ADMIN_EMAIL_KEY){toast('That email is not available','error');return;}
+  const users=db.get('sb_users',[]);
+  if(users.find(u=>u.email===email)){toast('Email already registered','error');return;}
+  const passHash=await hashPassword(pass);
+  users.push({name,email,passHash,joinedAt:new Date().toISOString()});
+  db.set('sb_users',users);
+  toast('Account created — sign in!','success');
+  switchAuthTab('login');
+}
+
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim().toLowerCase();
+  const pass=document.getElementById('login-pass').value;
+  const btn=document.getElementById('login-btn');
+  if(!email||!pass){toast('Enter email and password','error');return;}
+  const lockout=getLockout(email);
+  if(lockout.until&&Date.now()<lockout.until){
+    const mins=Math.ceil((lockout.until-Date.now())/60000);
+    showLockoutBanner(`Too many failed attempts. Try again in ${mins} minute${mins>1?'s':''}.`);
+    return;
+  }
+  btn.disabled=true; btn.textContent='Signing in...';
+  await new Promise(r=>setTimeout(r,500));
+  if(email===atob(ADMIN_EMAIL_KEY)&&pass===atob(ADMIN_TOKEN_KEY)){
+    clearLockout(email);
+    currentUser={name:'Admin',email:atob(ADMIN_EMAIL_KEY),role:'admin'};
+    db.set('sb_session',currentUser);
+    btn.disabled=false; btn.textContent='Sign In';
+    initDash(); showPage('page-dashboard'); showSection('admin'); return;
+  }
+  const users=db.get('sb_users',[]);
+  const u=users.find(x=>x.email===email);
+  let matched=false;
+  if(u){
+    if(u.passHash){ const ih=await hashPassword(pass); matched=ih===u.passHash; }
+    else if(u.pass){ matched=u.pass===pass; if(matched){u.passHash=await hashPassword(pass);delete u.pass;db.set('sb_users',users);} }
+  }
+  btn.disabled=false; btn.textContent='Sign In';
+  if(!matched){
+    const l=recordFail(email);
+    const rem=MAX_ATTEMPTS-l.count;
+    showLockoutBanner(rem<=0?'Account locked for 15 minutes due to too many failed attempts.':`Invalid email or password. ${rem} attempt${rem!==1?'s':''} remaining.`);
+    return;
+  }
+  clearLockout(email); hideLockoutBanner();
+  currentUser={name:u.name,email:u.email,role:'user'};
+  db.set('sb_session',currentUser);
+  initDash(); showPage('page-dashboard'); showSection('overview');
+  checkSharedBillInURL();
+}
+
+function doLogout(){
+  disconnectWallet();
+  currentUser=null; walletConnected=false; walletAddr=''; walletBal=0; isDemoMode=false; peraWallet=null; asaBalances={};
+  localStorage.removeItem('sb_session');
+  showPage('page-auth');
+}
+
+function isAdmin(){ return currentUser&&currentUser.role==='admin'; }
+
+(()=>{
+  const s=db.get('sb_session',null);
+  if(s&&s.email&&s.role){
+    currentUser=s;
+    initDash();
+    showPage('page-dashboard');
+    showSection(isAdmin()?'admin':'overview');
+    checkSharedBillInURL();
+  }
+})();
+
+// ════════════════════════════════════════════
+// DASHBOARD INIT
+// ════════════════════════════════════════════
+function initDash(){
+  if(!currentUser)return;
+  const ini=currentUser.name.split(' ').map(w=>w[0]).join('').toUpperCase().substring(0,2);
+  ['sidebar-avatar','mob-avatar'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=ini;});
+  document.getElementById('sidebar-name').textContent=currentUser.name;
+  document.getElementById('sidebar-email').textContent=currentUser.email;
+  const hr=new Date().getHours();
+  const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  const gEl=document.getElementById('greeting');if(gEl)gEl.textContent=`${g}, ${currentUser.name.split(' ')[0]}!`;
+  const adminNav=document.getElementById('nav-admin');
+  if(adminNav)adminNav.style.display=isAdmin()?'flex':'none';
+  document.getElementById('sidebar-net-label').textContent=isAdmin()?'Admin Mode':'Algorand '+NETWORK;
+  populateSendAssetDropdown();
+  populateBillAssetDropdown();
+}
+
+// ════════════════════════════════════════════
+// PERA WALLET — FIXED CONNECTION
+// ════════════════════════════════════════════
+function getPeraWalletClass() {
+  // The jsdelivr UMD bundle exposes it differently than unpkg
+  // Try all known export paths
+  if (window.peraWalletConnect && window.peraWalletConnect.PeraWalletConnect)
+    return window.peraWalletConnect.PeraWalletConnect;
+  if (window.PeraWalletConnect)
+    return window.PeraWalletConnect;
+  if (window['@perawallet/connect'] && window['@perawallet/connect'].PeraWalletConnect)
+    return window['@perawallet/connect'].PeraWalletConnect;
+  // Some builds expose it directly on the module default
+  if (window.PeraWalletConnectModule && window.PeraWalletConnectModule.PeraWalletConnect)
+    return window.PeraWalletConnectModule.PeraWalletConnect;
+  return null;
+}
+
+async function connectWallet(){
+  // Warn if running over file:// — WalletConnect won't work
+  if(checkProtocol()){
+    toast('⚠️ Run over HTTP first (python -m http.server 8080), then try again', 'error');
+    return;
+  }
+
+  toast('Opening Pera Wallet connection...', 'info');
+
+  const PeraWalletConnect = getPeraWalletClass();
+
+  if(!PeraWalletConnect){
+    toast('Pera SDK still loading — wait 2 seconds and try again', 'error');
+    console.warn('Available on window:', Object.keys(window).filter(k=>k.toLowerCase().includes('pera')));
+    return;
+  }
+
+  try {
+    if(!peraWallet){
+      peraWallet = new PeraWalletConnect({
+        shouldShowSignTxnToast: true,
+        chainId: 416002  // 416002 = TestNet | 416001 = MainNet
+      });
+    }
+
+    // .connect() opens the QR code modal on desktop
+    // On mobile it deep-links to the Pera app directly
+    const accounts = await peraWallet.connect();
+
+    if(accounts && accounts.length > 0){
+      walletAddr = accounts[0];
+      isDemoMode = false;
+      walletConnected = true;
+
+      // Handle wallet disconnect triggered from phone
+      peraWallet.connector?.on('disconnect', () => {
+        walletConnected = false;
+        walletAddr = '';
+        peraWallet = null;
+        toast('Pera Wallet disconnected from phone', 'error');
+        updateWalletUI();
+      });
+
+      await refreshBalance();
+      updateWalletUI();
+      toast('✅ Pera Wallet connected! Address: ' + walletAddr.substring(0,10) + '...', 'success');
+    } else {
+      toast('No accounts returned from Pera Wallet', 'error');
+    }
+
+  } catch(e) {
+    // User closed the QR modal or rejected
+    if(e?.message?.includes('closed') || e?.message?.includes('rejected') || e?.message?.includes('cancel')){
+      toast('Connection cancelled', 'info');
+    } else if(e?.message?.includes('already')){
+      // Session already exists — try to reconnect
+      try {
+        const accounts = await peraWallet.reconnectSession();
+        if(accounts && accounts.length > 0){
+          walletAddr = accounts[0];
+          isDemoMode = false;
+          walletConnected = true;
+          await refreshBalance();
+          updateWalletUI();
+          toast('✅ Pera Wallet reconnected!', 'success');
+        }
+      } catch(re) {
+        peraWallet = null;
+        toast('Session error — please try connecting again', 'error');
+      }
+    } else {
+      toast('Connection failed: ' + e.message, 'error');
+      console.error('Pera connect error:', e);
+    }
+  }
+}
+
+// Reconnect existing Pera session on page load
+async function tryReconnectPera(){
+  const PeraWalletConnect = getPeraWalletClass();
+  if(!PeraWalletConnect) return;
+  try {
+    peraWallet = new PeraWalletConnect({ shouldShowSignTxnToast: true, chainId: 416002 });
+    const accounts = await peraWallet.reconnectSession();
+    if(accounts && accounts.length > 0){
+      walletAddr = accounts[0];
+      isDemoMode = false;
+      walletConnected = true;
+      await refreshBalance();
+      updateWalletUI();
+      toast('✅ Pera Wallet session restored', 'success');
+    }
+  } catch(e){
+    // No previous session — silently ignore
+    peraWallet = null;
+  }
+}
+
+function disconnectWallet(){
+  if(peraWallet){
+    try{ peraWallet.disconnect(); }catch(e){}
+    peraWallet = null;
+  }
+  walletConnected = false;
+  walletAddr = '';
+  walletBal = 0;
+  isDemoMode = false;
+  const hero = document.getElementById('wallet-hero');
+  if(hero) hero.style.display = 'none';
+  const btn = document.getElementById('cbar-btn');
+  if(btn){ btn.textContent = '📱 Connect Pera Wallet'; btn.disabled = false; }
+  const t = document.getElementById('cbar-title');
+  if(t) t.innerHTML = 'Wallet not connected';
+  const s = document.getElementById('cbar-sub');
+  if(s) s.textContent = 'Connect Algorand wallet via Pera Wallet mobile app (scan QR code)';
+  toast('Wallet disconnected', 'info');
+}
+
+function connectDemoWallet(){
+  isDemoMode=true;
+  const base32Chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  walletAddr=Array.from({length:58},()=>base32Chars[Math.floor(Math.random()*32)]).join('');
+  walletBal=parseFloat((Math.random()*90+10).toFixed(4));
+  walletConnected=true;
+  asaBalances={
+    '31566704':{name:'USD Coin',unitName:'USDC',decimals:6,amount:250.00,optedIn:true},
+    '793124631':{name:'gALGO',unitName:'gALGO',decimals:6,amount:15.5,optedIn:true}
+  };
+  updateWalletUI();
+  toast('🧪 Demo mode — '+walletBal.toFixed(4)+' simulated ALGO + sample ASAs','success');
+}
+
+async function refreshBalance(){
+  if(!walletConnected||isDemoMode)return;
+  try{
+    const client=getAlgodClient();
+    if(!client){toast('Algorand SDK not ready','error');return;}
+    const info=await client.accountInformation(walletAddr).do();
+    walletBal=info.amount/1_000_000;
+    if(info.assets){
+      info.assets.forEach(a=>{
+        const id=String(a['asset-id']);
+        if(asaBalances[id]){
+          asaBalances[id].amount=a.amount/(10**asaBalances[id].decimals);
+          asaBalances[id].optedIn=true;
+        }
+      });
+    }
+    updateWalletUI();
+    toast('Balance refreshed from Algorand '+NETWORK,'success');
+  }catch(e){ toast('Could not fetch balance: '+e.message,'error'); }
+}
+
+// ════════════════════════════════════════════
+// ASA SUPPORT
+// ════════════════════════════════════════════
+async function loadASABalances(){
+  if(!walletConnected){toast('Connect wallet first','error');return;}
+  if(isDemoMode){ renderASAList(); toast('🧪 Demo ASA balances shown','success'); return; }
+  try{
+    const client=getAlgodClient();
+    const info=await client.accountInformation(walletAddr).do();
+    if(!info.assets||info.assets.length===0){ toast('No ASAs found in wallet','info'); return; }
+    toast(`Fetching info for ${info.assets.length} ASAs...`,'info');
+    for(const a of info.assets){
+      const id=String(a['asset-id']);
+      try{
+        const asaInfo=await client.getAssetByID(parseInt(id)).do();
+        const decimals=asaInfo.params.decimals||0;
+        asaBalances[id]={
+          name:asaInfo.params.name||'Unknown',
+          unitName:asaInfo.params['unit-name']||'???',
+          decimals,
+          amount:a.amount/(10**decimals),
+          optedIn:true
+        };
+      }catch(e){ asaBalances[id]={name:'ASA '+id,unitName:'???',decimals:0,amount:a.amount,optedIn:true}; }
+    }
+    renderASAList();
+    populateSendAssetDropdown();
+    populateBillAssetDropdown();
+    toast('ASA balances loaded!','success');
+  }catch(e){ toast('Failed to load ASAs: '+e.message,'error'); }
+}
+
+function renderASAList(){
+  const el=document.getElementById('asa-list'); if(!el)return;
+  const ids=Object.keys(asaBalances);
+  if(!ids.length){ el.innerHTML=emptyHTML('🪙','No ASAs loaded yet'); return; }
+  el.innerHTML=ids.map(id=>{
+    const a=asaBalances[id];
+    return `<div class="asa-card">
+      <div><div class="asa-name">${esc(a.name)} <span style="color:var(--muted);font-size:.78rem;">(${esc(a.unitName)})</span></div><div class="asa-id">ID: ${id}</div></div>
+      <div style="text-align:right;"><div class="asa-bal">${a.amount.toFixed(a.decimals>0?2:0)} ${esc(a.unitName)}</div>${a.optedIn?'<span class="optin-badge">✓ Opted In</span>':'<span class="optin-needed" onclick="optInToASA('+id+')">Opt In</span>'}</div>
+    </div>`;
+  }).join('');
+}
+
+async function optInToASA(asaIdParam){
+  if(!walletConnected){toast('Connect wallet first','error');return;}
+  const asaId=asaIdParam||parseInt(document.getElementById('optin-asa-id').value);
+  if(!asaId||isNaN(asaId)){toast('Enter a valid ASA ID','error');return;}
+  if(isDemoMode){
+    const id=String(asaId);
+    asaBalances[id]=asaBalances[id]||{name:'ASA '+asaId,unitName:'???',decimals:0,amount:0,optedIn:true};
+    asaBalances[id].optedIn=true;
+    renderASAList(); populateSendAssetDropdown(); populateBillAssetDropdown();
+    toast(`🧪 Demo opted in to ASA ${asaId}`,'success'); return;
+  }
+  const confirmed=await showConfirm('Opt-In to ASA','Opt-in requires a 0.1 ALGO minimum balance increase. Confirm?');
+  if(!confirmed)return;
+  try{
+    const client=getAlgodClient();
+    const params=await client.getTransactionParams().do();
+    const txn=algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
+      sender:walletAddr, receiver:walletAddr,
+      amount:0, assetIndex:asaId,
+      suggestedParams:params
+    });
+    await signAndSendTxn(txn,'Opted in to ASA '+asaId);
+    await loadASABalances();
+    toast('Opted in to ASA '+asaId+'!','success');
+  }catch(e){ toast('Opt-in failed: '+e.message,'error'); }
+}
+
+async function checkRecipientOptedIn(recipientAddr, asaId){
+  if(isDemoMode) return true;
+  try{
+    const client=getAlgodClient();
+    const info=await client.accountInformation(recipientAddr).do();
+    if(!info.assets) return false;
+    return info.assets.some(a=>a['asset-id']===asaId);
+  }catch(e){ return false; }
+}
+
+function populateSendAssetDropdown(){
+  const sel=document.getElementById('s-asset'); if(!sel)return;
+  const prev=sel.value;
+  sel.innerHTML='<option value="ALGO">ALGO (native)</option>';
+  Object.entries(asaBalances).forEach(([id,a])=>{
+    const opt=document.createElement('option'); opt.value=id; opt.textContent=`${a.unitName} (ASA ${id})`;
+    sel.appendChild(opt);
+  });
+  if(prev)sel.value=prev;
+}
+
+function populateBillAssetDropdown(){
+  const sel=document.getElementById('b-asset'); if(!sel)return;
+  const prev=sel.value;
+  sel.innerHTML='<option value="ALGO">ALGO (native)</option><option value="custom">Custom ASA...</option>';
+  Object.entries(asaBalances).forEach(([id,a])=>{
+    const opt=document.createElement('option'); opt.value=id; opt.textContent=`${a.unitName} (ASA ${id})`;
+    sel.appendChild(opt);
+  });
+  if(prev)sel.value=prev;
+}
+
+function onAssetChange(){
+  const val=document.getElementById('b-asset').value;
+  const grp=document.getElementById('asa-id-group');
+  if(grp) grp.style.display=(val==='custom')?'block':'none';
+  updShare();
+}
+
+async function fetchASAInfo(){
+  const id=parseInt(document.getElementById('b-asa-id').value);
+  const disp=document.getElementById('asa-info-display'); if(!disp)return;
+  if(!id||isNaN(id)){disp.textContent='';return;}
+  if(isDemoMode){disp.textContent='🧪 Demo: ASA '+id+' — fetching skipped';return;}
+  try{
+    const client=getAlgodClient();
+    const info=await client.getAssetByID(id).do();
+    disp.innerHTML=`✅ <strong style="color:var(--green);">${esc(info.params.name||'Unknown')}</strong> (${esc(info.params['unit-name']||'???')}) · ${info.params.decimals} decimals`;
+  }catch(e){ disp.innerHTML='<span style="color:var(--red);">ASA not found or invalid ID</span>'; }
+}
+
+function onSendAssetChange(){
+  document.getElementById('send-optin-check').innerHTML='';
+}
+
+// ════════════════════════════════════════════
+// WALLET UI
+// ════════════════════════════════════════════
+function openExplorer(){ if(walletAddr)window.open('https://testnet.explorer.perawallet.app/address/'+walletAddr,'_blank'); }
+
+function updateWalletUI(){
+  if(!walletConnected)return;
+  const t=document.getElementById('cbar-title');
+  const s=document.getElementById('cbar-sub');
+  const b=document.getElementById('cbar-btn');
+  if(t)t.innerHTML=`<span class="dot-live"></span>Wallet Connected ${isDemoMode?'<span class="network-pill">Demo</span>':'<span class="network-pill" style="background:rgba(34,211,165,.12);border-color:rgba(34,211,165,.3);color:var(--green);">Live TestNet</span>'}`;
+  if(s)s.textContent=walletAddr.substring(0,26)+'...'+walletAddr.slice(-6);
+  if(b){b.textContent='✅ Connected';b.disabled=true;}
+  const hero=document.getElementById('wallet-hero'); if(hero)hero.style.display='block';
+  const ha=document.getElementById('hero-amount'); if(ha)ha.textContent=walletBal.toFixed(4)+' ALGO';
+  const haddr=document.getElementById('hero-addr'); if(haddr)haddr.textContent=walletAddr.substring(0,30)+'...'+walletAddr.slice(-8);
+  const hn=document.getElementById('hero-network'); if(hn)hn.textContent=isDemoMode?'🧪 Demo Mode':'⚡ Algorand '+NETWORK;
+  const netPill=document.getElementById('net-pill'); if(netPill)netPill.textContent=isDemoMode?'Demo':NETWORK;
+  const sendInfo=document.getElementById('send-mode-info');
+  if(sendInfo)sendInfo.innerHTML=isDemoMode?'🧪 <strong>Demo mode</strong> — transactions are simulated':'⚡ Transactions go <strong>on-chain</strong> to Algorand '+NETWORK;
+  renderWalletBalStats(); renderOweOwed(); renderWalletTxs(); renderPayments(); renderASAList();
+}
+
+function renderWalletBalStats(){
+  const bills=getMyBills(); let owe=0,owed=0;
+  bills.forEach(b=>{
+    const payerName=(b.payerName||'').toLowerCase();
+    const iAmPayer=payerName&&b.members.find(m=>m.name.toLowerCase()===payerName);
+    b.members.forEach(m=>{
+      if(!m.paid&&payerName&&m.name.toLowerCase()!==payerName){
+        if(iAmPayer)owed+=parseFloat(m.amount); else owe+=parseFloat(m.amount);
+      }
+    });
+  });
+  const el=document.getElementById('w-bal-stats'); if(!el)return;
+  el.innerHTML=`
+    <div class="stat-card"><div class="label">ALGO Balance</div><div class="val purple">${walletBal.toFixed(4)}</div><div class="delta">${isDemoMode?'🧪 Demo':'⚡ '+NETWORK}</div></div>
+    <div class="stat-card"><div class="label">ASA Tokens</div><div class="val blue">${Object.keys(asaBalances).length}</div><div class="delta">Opted-in assets</div></div>
+    <div class="stat-card"><div class="label">You Owe</div><div class="val red">${owe.toFixed(4)} ALGO</div><div class="delta">To pay others</div></div>
+    <div class="stat-card"><div class="label">Owed to You</div><div class="val green">${owed.toFixed(4)} ALGO</div><div class="delta">Pending collection</div></div>`;
+}
+
+function renderWalletTxs(){ const el=document.getElementById('w-tx-list'); if(!el)return; const txs=getMyTxs(); el.innerHTML=txs.length?txs.slice(0,25).map(txRow).join(''):emptyHTML('↔','No transactions yet'); }
+function renderPayments(){ const el=document.getElementById('pay-list'); if(!el)return; const txs=getMyTxs().filter(t=>t.dir==='out'||t.dir==='in'); el.innerHTML=txs.length?txs.map(txRow).join(''):emptyHTML('💳','No payments yet'); }
+
+function renderOweOwed(){
+  const bills=getMyBills(); let oweH='',owedH='';
+  bills.forEach(b=>{
+    const payerName=(b.payerName||'').toLowerCase();
+    b.members.forEach((m,idx)=>{
+      if(m.paid)return;
+      let isDebtor=false,isCreditor=false;
+      if(payerName){
+        if(m.name.toLowerCase()===payerName)return;
+        const iAmPayer=b.members.find(x=>x.name.toLowerCase()===payerName);
+        if(iAmPayer)isCreditor=true; else isDebtor=true;
+      } else {
+        if(b.creatorEmail===currentUser.email)isCreditor=true; else isDebtor=true;
+      }
+      const assetLabel=getAssetLabel(b);
+      const html=`<div class="tx-row" style="margin-bottom:8px;">
+        <div class="tx-left">
+          <div class="tx-icon" style="background:rgba(${isDebtor?'248,113,113':'34,211,165'},.1);color:var(--${isDebtor?'red':'green'});">💸</div>
+          <div class="tx-info"><strong>${esc(m.name)}</strong><small>${esc(b.title)} · ${m.amount} ${assetLabel}${payerName?' → '+esc(b.payerName):''}</small></div>
+        </div>
+        <div style="text-align:right;">
+          <span class="badge badge-pending">Pending</span>
+          ${walletConnected&&isDebtor?`<br/><button onclick="payMember('${b.id}',${idx})" style="margin-top:5px;padding:5px 12px;background:linear-gradient(135deg,var(--p1),var(--p2));border:none;border-radius:6px;color:#fff;font-size:.76rem;cursor:pointer;">Pay ${esc(b.payerName)}</button>`:''}
+        </div>
+      </div>`;
+      if(isDebtor)oweH+=html; else owedH+=html;
+    });
+  });
+  const ol=document.getElementById('owe-list'); if(ol)ol.innerHTML=oweH||emptyHTML('✅','You owe nothing!');
+  const odl=document.getElementById('owed-list'); if(odl)odl.innerHTML=owedH||emptyHTML('⏳','Nothing owed to you');
+}
+
+// ════════════════════════════════════════════
+// BILLS
+// ════════════════════════════════════════════
+function getMyBills(){ return db.get(billsKey(),[]);}
+function getMyTxs(){ return db.get('sb_txs_'+currentUser.email,[]); }
+function addTx(t){ const txs=getMyTxs(); txs.unshift({...t,id:Date.now()+Math.random(),date:new Date().toISOString()}); db.set('sb_txs_'+currentUser.email,txs); }
+
+function getSharedBill(billId){ return db.get('sb_shared_bill_'+billId,null); }
+function saveSharedBill(bill){ db.set('sb_shared_bill_'+bill.id,bill); }
+
+function getAssetLabel(bill){
+  if(!bill.assetId||bill.assetId==='ALGO')return 'ALGO';
+  const a=asaBalances[String(bill.assetId)];
+  return a?a.unitName:('ASA '+bill.assetId);
+}
+
+function togglePayerAddrField(){
+  const payer=document.getElementById('b-payer').value;
+  const grp=document.getElementById('payer-addr-group');
+  if(grp)grp.style.display=payer?'block':'none';
+}
+
+function openNewBillModal(){
+  document.getElementById('b-edit-id').value='';
+  document.getElementById('bill-modal-title').textContent='Create New Bill';
+  document.getElementById('bill-save-btn').textContent='✨ Create Bill';
+  document.getElementById('b-title').value='';
+  document.getElementById('b-amount').value='';
+  document.getElementById('b-payer-addr').value='';
+  document.getElementById('payer-addr-group').style.display='none';
+  document.getElementById('asa-id-group').style.display='none';
+  document.getElementById('asa-info-display').textContent='';
+  document.getElementById('members-list').innerHTML=`<div class="member-row"><input type="text" placeholder="Name" class="mn" oninput="syncPayerDropdown();updShare()"/><input type="number" placeholder="Share %" class="ms" min="0" max="100" oninput="updShare()"/><button class="del-btn" onclick="delMember(this)">✕</button></div>`;
+  document.getElementById('b-split-preview').innerHTML='';
+  populateBillAssetDropdown();
+  syncPayerDropdown(); updShare();
+  openModal('modal-bill');
+}
+
+function openEditBillModal(billId){
+  const allBills=getMyBills(); const b=allBills.find(x=>x.id===billId); if(!b)return;
+  document.getElementById('b-edit-id').value=billId;
+  document.getElementById('bill-modal-title').textContent='Edit Bill';
+  document.getElementById('bill-save-btn').textContent='💾 Save Changes';
+  document.getElementById('b-title').value=b.title;
+  document.getElementById('b-amount').value=b.totalAmount;
+  document.getElementById('b-payer-addr').value=b.payerAddr||'';
+  populateBillAssetDropdown();
+  const assetSel=document.getElementById('b-asset');
+  if(assetSel){ assetSel.value=b.assetId||'ALGO'; onAssetChange(); }
+  if(b.assetId&&b.assetId!=='ALGO'&&b.assetId!=='custom'){
+    document.getElementById('b-asa-id').value=b.assetId;
+  }
+  const ml=document.getElementById('members-list'); ml.innerHTML='';
+  b.members.forEach(m=>{
+    const d=document.createElement('div'); d.className='member-row';
+    d.innerHTML=`<input type="text" placeholder="Name" class="mn" value="${esc(m.name)}" oninput="syncPayerDropdown();updShare()"/>
+      <input type="number" placeholder="Share %" class="ms" min="0" max="100" value="${m.share}" oninput="updShare()"/>
+      <button class="del-btn" onclick="delMember(this)">✕</button>`;
+    ml.appendChild(d);
+  });
+  syncPayerDropdown();
+  setTimeout(()=>{
+    const sel=document.getElementById('b-payer');
+    if(b.payerName){ for(let o of sel.options){ if(o.value===b.payerName){sel.value=b.payerName;break;} } document.getElementById('payer-addr-group').style.display='block'; }
+  },50);
+  updShare(); openModal('modal-bill');
+}
+
+function addMemberRow(){
+  const list=document.getElementById('members-list');
+  const d=document.createElement('div'); d.className='member-row';
+  d.innerHTML=`<input type="text" placeholder="Name" class="mn" oninput="syncPayerDropdown();updShare()"/>
+    <input type="number" placeholder="Share %" class="ms" min="0" max="100" oninput="updShare()"/>
+    <button class="del-btn" onclick="delMember(this)">✕</button>`;
+  list.appendChild(d); syncPayerDropdown();
+}
+
+function delMember(btn){
+  if(document.querySelectorAll('#members-list .member-row').length<=1){toast('Need at least one member','error');return;}
+  btn.closest('.member-row').remove(); syncPayerDropdown(); updShare();
+}
+
+function syncPayerDropdown(){
+  const sel=document.getElementById('b-payer'); if(!sel)return;
+  const prev=sel.value;
+  const names=Array.from(document.querySelectorAll('.mn')).map(i=>i.value.trim()).filter(Boolean);
+  sel.innerHTML='<option value="">— No upfront payer —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(names.includes(prev))sel.value=prev;
+}
+
+function updShare(){
+  const total=Array.from(document.querySelectorAll('.ms')).reduce((s,i)=>s+(parseFloat(i.value)||0),0);
+  const hint=document.getElementById('share-hint');
+  if(hint){hint.textContent=`Total share: ${total.toFixed(1)}%`;hint.style.color=Math.abs(total-100)<0.01?'var(--green)':'var(--amber)';}
+  const amount=parseFloat(document.getElementById('b-amount').value)||0;
+  const payerName=(document.getElementById('b-payer')||{value:''}).value;
+  const assetSel=document.getElementById('b-asset');
+  const assetLabel=assetSel?getAssetLabelById(assetSel.value):'ALGO';
+  const preview=document.getElementById('b-split-preview'); if(!preview)return;
+  const members=[];
+  document.querySelectorAll('#members-list .member-row').forEach(r=>{
+    const name=r.querySelector('.mn').value.trim();
+    const share=parseFloat(r.querySelector('.ms').value)||0;
+    if(name&&share>0)members.push({name,share,amount:(amount*share/100).toFixed(4)});
+  });
+  if(!members.length||!amount){preview.innerHTML='';return;}
+  let html=`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;font-size:.82rem;">
+    <div style="font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;">Split Preview — ${assetLabel}</div>`;
+  if(payerName){
+    html+=`<div class="payer-banner">💳 <strong>${esc(payerName)}</strong> paid upfront — others will transfer to them</div>`;
+    members.forEach(m=>{ if(m.name.toLowerCase()!==payerName.toLowerCase()) html+=`<div class="debt-arrow"><span class="from">${esc(m.name)}</span><span class="arrow">→</span><span class="to">${esc(payerName)}</span><span class="amt">${m.amount} ${assetLabel}</span></div>`; });
+  } else {
+    members.forEach(m=>{ html+=`<div class="debt-arrow"><span class="from">${esc(m.name)}</span><span class="amt">${m.amount} ${assetLabel}</span></div>`; });
+  }
+  html+='</div>';
+  preview.innerHTML=html;
+}
+
+function getAssetLabelById(val){
+  if(!val||val==='ALGO')return 'ALGO';
+  if(val==='custom')return 'ASA';
+  const a=asaBalances[String(val)];
+  return a?a.unitName:('ASA '+val);
+}
+
+function saveBill(){
+  const editId=document.getElementById('b-edit-id').value;
+  const title=document.getElementById('b-title').value.trim();
+  const amount=parseFloat(document.getElementById('b-amount').value);
+  const payerName=document.getElementById('b-payer').value.trim();
+  const payerAddr=document.getElementById('b-payer-addr').value.trim();
+  const assetSel=document.getElementById('b-asset');
+  let assetId=assetSel?assetSel.value:'ALGO';
+  if(assetId==='custom'){
+    const customId=parseInt(document.getElementById('b-asa-id').value);
+    if(!customId||isNaN(customId)){toast('Enter a valid ASA ID','error');return;}
+    assetId=String(customId);
+  }
+  if(!title||isNaN(amount)||amount<=0){toast('Enter title and amount','error');return;}
+  if(payerName&&!isDemoMode&&payerAddr&&assetId==='ALGO'){
+    try{algosdk.decodeAddress(payerAddr);}catch(e){toast('Invalid payer Algorand address','error');return;}
+  }
+  const members=[]; let pct=0;
+  document.querySelectorAll('#members-list .member-row').forEach(r=>{
+    const name=r.querySelector('.mn').value.trim();
+    const share=parseFloat(r.querySelector('.ms').value);
+    if(name&&!isNaN(share)&&share>0){members.push({name,share,paid:false,txId:null,paidAt:null,chainVerified:false});pct+=share;}
+  });
+  if(!members.length){toast('Add at least one member','error');return;}
+  if(Math.abs(pct-100)>0.01){toast(`Shares must total 100% (now ${pct.toFixed(1)}%)`,'error');return;}
+  let runningTotal=0;
+  members.forEach((m,i)=>{
+    if(i<members.length-1){m.amount=(amount*m.share/100).toFixed(4);runningTotal+=parseFloat(m.amount);}
+    else{m.amount=(amount-runningTotal).toFixed(4);}
+  });
+  const allBills=getMyBills();
+  if(editId){
+    const idx=allBills.findIndex(x=>x.id===editId);
+    if(idx===-1){toast('Bill not found','error');return;}
+    const existing=allBills[idx];
+    const updatedMembers=members.map(m=>{
+      const old=existing.members.find(o=>o.name.toLowerCase()===m.name.toLowerCase());
+      return old?{...m,paid:old.paid,txId:old.txId,paidAt:old.paidAt,chainVerified:old.chainVerified}:m;
+    });
+    const pnl=(payerName||'').toLowerCase();
+    const billable=pnl?updatedMembers.filter(x=>x.name.toLowerCase()!==pnl):updatedMembers;
+    const newStatus=billable.length>0&&billable.every(x=>x.paid)?'SETTLED':'ACTIVE';
+    allBills[idx]={...existing,title,totalAmount:amount,assetId,payerName:payerName||null,payerAddr:payerAddr||null,members:updatedMembers,status:newStatus,updatedAt:new Date().toISOString()};
+    db.set(billsKey(),allBills);
+    saveSharedBill(allBills[idx]);
+    addTx({type:'bill',label:'Edited: '+title,amount:amount.toFixed(4),icon:'✏️',dir:'neutral'});
+    toast(`Bill "${title}" updated!`,'success');
+  } else {
+    const bill={
+      id:Date.now().toString(),title,totalAmount:amount,assetId,
+      payerName:payerName||null,payerAddr:payerAddr||null,
+      creatorEmail:currentUser.email,members,
+      createdAt:new Date().toISOString(),status:'ACTIVE'
+    };
+    allBills.unshift(bill);
+    db.set(billsKey(),allBills);
+    saveSharedBill(bill);
+    addTx({type:'bill',label:'Created: '+title,amount:amount.toFixed(4),icon:'📋',dir:'neutral'});
+    toast(`Bill "${title}" created! Share it with your group.`,'success');
+  }
+  closeModal('modal-bill'); renderBills(); renderOverview();
+}
+
+function renderBills(){
+  const el=document.getElementById('bills-container'); if(!el)return;
+  const bills=getMyBills();
+  renderSharedBillsSection();
+  if(!bills.length){el.innerHTML=emptyHTML('📋','No bills yet. Create one!');return;}
+  el.innerHTML=bills.map(b=>renderBillCard(b)).join('');
+}
+
+function renderBillCard(b){
+  const payerName=(b.payerName||'').toLowerCase();
+  const billableMembers=payerName?b.members.filter(m=>m.name.toLowerCase()!==payerName):b.members;
+  const paid=billableMembers.filter(m=>m.paid).length;
+  const pct=billableMembers.length>0?Math.round(paid/billableMembers.length*100):100;
+  const assetLabel=getAssetLabel(b);
+  const isASA=b.assetId&&b.assetId!=='ALGO';
+  const payerBanner=b.payerName?`<div class="payer-banner">💳 <strong>${esc(b.payerName)}</strong> paid upfront${b.payerAddr?`<br/><span style="font-size:.74rem;opacity:.7;font-family:monospace;">→ ${b.payerAddr.substring(0,16)}...${b.payerAddr.slice(-6)}</span>`:''}${isASA?`<span class="badge-asa" style="margin-left:8px;padding:2px 7px;border-radius:10px;font-size:.7rem;">🪙 ${assetLabel}</span>`:''}</div>`:'';
+  return `<div class="bill-card">
+    <div class="bill-top">
+      <div>
+        <div class="bill-title-text">${esc(b.title)} ${isASA?`<span class="badge badge-asa">🪙 ${assetLabel}</span>`:''}</div>
+        <div class="bill-meta">💰 ${b.totalAmount} ${assetLabel} · 👥 ${b.members.length} members · 📅 ${new Date(b.createdAt).toLocaleDateString()}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="badge badge-${b.status.toLowerCase()}">${b.status}</span>
+        <button class="btn-edit" onclick="openEditBillModal('${b.id}')">✏️ Edit</button>
+        <button class="btn-ghost" style="padding:7px 14px;font-size:.8rem;" onclick="openShareModal('${b.id}')">🔀 Share</button>
+      </div>
+    </div>
+    ${payerBanner}
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:.76rem;color:var(--muted);margin-bottom:8px;"><span>${paid}/${billableMembers.length} settled</span><span>${pct}%</span></div>
+    <div class="member-list">${b.members.map((m,i)=>{
+      const isPayerMember=payerName&&m.name.toLowerCase()===payerName;
+      const verifyBadge=m.txId?(m.chainVerified?'<span class="chain-verify">⛓️ Chain verified</span>':'<span class="chain-verify chain-verify-pending">⏳ Pending verification</span>'):'';
+      const txLink=m.txId&&!isDemoMode?`<br/><a href="${EXPLORER_BASE}${m.txId}" target="_blank" class="txid-link">🔗 View on Pera Explorer</a>`:'';
+      return `<div class="member-item">
+        <div>
+          <div class="member-item-name">${esc(m.name)}${isPayerMember?'<span style="margin-left:6px;font-size:.7rem;background:rgba(34,211,165,.12);color:var(--green);border-radius:20px;padding:2px 7px;">Paid Upfront</span>':''}</div>
+          <div class="member-item-amount">${m.share}% — ${m.amount} ${assetLabel}${isPayerMember?'':payerName?' → owes '+esc(b.payerName):''}</div>
+          ${m.txId?`<div style="font-size:.7rem;color:var(--p3);margin-top:2px;">${verifyBadge} TX: ${m.txId.substring(0,16)}...${txLink}</div>`:''}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${isPayerMember
+            ?`<span class="badge badge-settled" style="font-size:.7rem;">Paid Upfront ✅</span>`
+            :m.paid
+              ?`<span class="badge badge-paid">✅ Paid</span>`
+              :walletConnected
+                ?`<button onclick="payMember('${b.id}',${i})" style="padding:5px 14px;background:linear-gradient(135deg,var(--p1),var(--p2));border:none;border-radius:8px;color:#fff;font-size:.78rem;cursor:pointer;">Pay${b.payerName?' '+esc(b.payerName):''}</button>`
+                :`<span class="badge badge-pending">Pending</span>`
+          }
+        </div>
+      </div>`;
+    }).join('')}</div>
+    ${b.status==='SETTLED'?'<div style="background:rgba(34,211,165,.07);border:1px solid rgba(34,211,165,.2);border-radius:10px;padding:10px;text-align:center;margin-top:12px;font-size:.83rem;color:var(--green);">🎉 Fully settled!</div>':''}
+  </div>`;
+}
+
+// ════════════════════════════════════════════
+// BILL SHARING
+// ════════════════════════════════════════════
+function generateShareLink(billId){
+  const base=window.location.href.split('?')[0].split('#')[0];
+  return `${base}?shared_bill=${billId}`;
+}
+
+function openShareModal(billId){
+  currentShareBillId=billId;
+  const bills=getMyBills();
+  const b=bills.find(x=>x.id===billId); if(!b)return;
+  const link=generateShareLink(billId);
+  const disp=document.getElementById('share-url-display'); if(disp)disp.textContent=link;
+  const qr=document.getElementById('qr-container');
+  if(qr){
+    const qrUrl=`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(link)}`;
+    qr.innerHTML=`<img src="${qrUrl}" alt="QR Code" style="width:120px;height:120px;border-radius:8px;" onerror="this.parentElement.textContent='📱'"/>`;
+  }
+  const assetLabel=getAssetLabel(b);
+  const preview=document.getElementById('share-members-preview');
+  if(preview){
+    preview.innerHTML=`<h4 style="font-size:.85rem;margin-bottom:8px;font-family:'Syne',sans-serif;">Bill Members</h4>`+
+    b.members.map(m=>`<div style="display:flex;justify-content:space-between;padding:7px 10px;background:var(--bg3);border-radius:8px;margin-bottom:5px;font-size:.83rem;">
+      <span>${esc(m.name)}</span>
+      <span style="color:${m.paid?'var(--green)':'var(--amber)'};">${m.paid?'✅ Paid':'⏳ '+m.amount+' '+assetLabel}</span>
+    </div>`).join('');
+  }
+  openModal('modal-share');
+}
+
+function copyShareLink(){
+  const link=document.getElementById('share-url-display').textContent;
+  navigator.clipboard.writeText(link).then(()=>toast('Link copied!','success')).catch(()=>toast('Copy failed — select and copy manually','error'));
+}
+
+function openShareLink(){
+  const link=document.getElementById('share-url-display').textContent;
+  window.open(link,'_blank');
+}
+
+function checkSharedBillInURL(){
+  const params=new URLSearchParams(window.location.search);
+  const billId=params.get('shared_bill');
+  if(!billId)return;
+  setTimeout(()=>openSharedBillView(billId),600);
+}
+
+function renderSharedBillsSection(){
+  const el=document.getElementById('shared-bills-section'); if(!el)return;
+  const sharedIds=db.get('sb_accessed_shared_bills_'+currentUser.email,[]);
+  if(!sharedIds.length){el.innerHTML='';return;}
+  const sharedBills=sharedIds.map(id=>getSharedBill(id)).filter(Boolean);
+  if(!sharedBills.length){el.innerHTML='';return;}
+  el.innerHTML=`<div class="shared-bill-banner">🔀 Bills shared with you (${sharedBills.length})</div>`+sharedBills.map(b=>renderBillCard(b)).join('');
+}
+
+function openSharedBillView(billId){
+  let bill=getSharedBill(billId);
+  if(!bill){
+    const myBills=getMyBills();
+    bill=myBills.find(x=>x.id===billId);
+  }
+  if(!bill){toast('Shared bill not found or expired','error');return;}
+  if(currentUser){
+    const accessed=db.get('sb_accessed_shared_bills_'+currentUser.email,[]);
+    if(!accessed.includes(billId)){accessed.push(billId);db.set('sb_accessed_shared_bills_'+currentUser.email,accessed);}
+  }
+  const assetLabel=getAssetLabel(bill);
+  const content=document.getElementById('shared-bill-content');
+  if(content){
+    content.innerHTML=`
+      <div class="shared-bill-banner">🔀 Shared bill — ${esc(bill.title)}</div>
+      <div style="margin-bottom:14px;">
+        <div style="font-size:.85rem;color:var(--muted);">Total: <strong style="color:var(--text);">${bill.totalAmount} ${assetLabel}</strong> · ${bill.members.length} members · Created ${new Date(bill.createdAt).toLocaleDateString()}</div>
+        ${bill.payerName?`<div class="payer-banner" style="margin-top:8px;">💳 <strong>${esc(bill.payerName)}</strong> paid upfront — pay them directly${bill.payerAddr?'<br/><span style="font-size:.73rem;font-family:monospace;opacity:.7;">'+bill.payerAddr+'</span>':''}</div>`:''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${bill.members.map((m,i)=>{
+          const isPayerMember=bill.payerName&&m.name.toLowerCase()===bill.payerName.toLowerCase();
+          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--bg3);border-radius:var(--radius-sm);">
+            <div>
+              <div style="font-size:.9rem;font-weight:500;">${esc(m.name)}${isPayerMember?'<span style="margin-left:6px;font-size:.7rem;color:var(--green);">Payer</span>':''}</div>
+              <div style="font-size:.78rem;color:var(--muted);">${m.share}% · ${m.amount} ${assetLabel}</div>
+            </div>
+            ${isPayerMember
+              ?`<span class="badge badge-settled">Paid Upfront</span>`
+              :m.paid
+                ?`<span class="badge badge-paid">✅ Paid</span>`
+                :walletConnected
+                  ?`<button onclick="paySharedMember('${bill.id}',${i})" style="padding:6px 14px;background:linear-gradient(135deg,var(--p1),var(--p2));border:none;border-radius:8px;color:#fff;font-size:.8rem;cursor:pointer;">Pay ${bill.payerName?esc(bill.payerName):'Now'}</button>`
+                  :`<span class="badge badge-pending">Pending — connect wallet to pay</span>`
+            }
+          </div>`;
+        }).join('')}
+      </div>
+      ${!walletConnected?`<div style="margin-top:16px;text-align:center;"><button class="btn-sm" onclick="connectWallet()">📱 Connect Pera Wallet</button> <button class="btn-ghost" style="margin-left:8px;" onclick="connectDemoWallet()">🧪 Demo Mode</button></div>`:''}
+    `;
+  }
+  openModal('modal-shared-view');
+}
+
+async function paySharedMember(billId, memberIndex){
+  let bill=getSharedBill(billId);
+  let fromMyBills=false;
+  if(!bill){ const myBills=getMyBills(); bill=myBills.find(x=>x.id===billId); fromMyBills=true; }
+  if(!bill){toast('Bill not found','error');return;}
+  await _doPayMember(bill,memberIndex,fromMyBills?null:'shared');
+  setTimeout(()=>openSharedBillView(billId),800);
+}
+
+// ════════════════════════════════════════════
+// PAY MEMBER — with chain verification
+// ════════════════════════════════════════════
+async function payMember(billId, memberIndex){
+  if(!walletConnected){toast('Connect wallet first','error');return;}
+  const allBills=getMyBills();
+  const b=allBills.find(x=>x.id===billId); if(!b)return;
+  await _doPayMember(b, memberIndex, 'own');
+}
+
+async function _doPayMember(b, memberIndex, source){
+  if(!walletConnected){toast('Connect wallet first','error');return;}
+  const m=b.members[memberIndex];
+  const amountNum=parseFloat(m.amount);
+  const isASA=b.assetId&&b.assetId!=='ALGO';
+  const assetLabel=getAssetLabel(b);
+  const payerLabel=b.payerName?` to ${b.payerName}`:'';
+  const recipientAddress=b.payerAddr;
+
+  if(!isDemoMode&&recipientAddress){
+    try{algosdk.decodeAddress(recipientAddress);}catch(e){toast('Payer wallet address is invalid.','error');return;}
+  }
+  if(!isDemoMode&&!recipientAddress&&b.payerName){
+    toast('No payer wallet address set. Edit the bill to add it.','error');return;
+  }
+
+  if(!isDemoMode&&isASA&&recipientAddress){
+    toast('⏳ Checking recipient ASA opt-in status...','info');
+    const optedIn=await checkRecipientOptedIn(recipientAddress,parseInt(b.assetId));
+    if(!optedIn){
+      toast(`Recipient is not opted in to ${assetLabel}. Ask them to opt-in first.`,'error');
+      return;
+    }
+  }
+
+  const confirmed=await showConfirm(
+    'Confirm Payment',
+    `Send ${amountNum.toFixed(4)} ${assetLabel}${payerLabel}?\n\nBill: ${b.title}\nMember: ${m.name}${!isDemoMode&&recipientAddress?'\nTo: '+recipientAddress.substring(0,20)+'...':''}\n\nThis cannot be undone.`
+  );
+  if(!confirmed)return;
+
+  if(isDemoMode){
+    toast(`🧪 Simulating ${amountNum} ${assetLabel}${payerLabel}...`,'success');
+    setTimeout(()=>{
+      const txId='DEMOTX'+Math.random().toString(36).substr(2,20).toUpperCase();
+      _markMemberPaid(b,memberIndex,m,txId,amountNum,source,true);
+      toast(`✅ Demo payment done! TX: ${txId.substring(0,14)}...`,'success');
+    },1200);
+    return;
+  }
+
+  try{
+    toast(`⏳ Building transaction — check your Pera Wallet app to sign...`,'info');
+    const client=getAlgodClient();
+    if(!client){toast('Algorand SDK not ready','error');return;}
+    const params=await client.getTransactionParams().do();
+    let txn;
+    if(isASA){
+      txn=algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
+        sender:walletAddr,
+        receiver:recipientAddress||walletAddr,
+        amount:Math.round(amountNum*(10**(asaBalances[String(b.assetId)]?.decimals||0))),
+        assetIndex:parseInt(b.assetId),
+        note:new TextEncoder().encode(`SplitBill: ${b.title} - ${m.name}${payerLabel}`),
+        suggestedParams:params
+      });
+    } else {
+      txn=algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+        sender:walletAddr,
+        receiver:recipientAddress||walletAddr,
+        amount:Math.round(amountNum*1_000_000),
+        note:new TextEncoder().encode(`SplitBill: ${b.title} - ${m.name}${payerLabel}`),
+        suggestedParams:params
+      });
+    }
+    const txId=await signAndSendTxn(txn,`${b.title} - ${m.name}`);
+    toast('⏳ Confirming on Algorand chain...','info');
+    const verified=await verifyTxOnChain(txId);
+    _markMemberPaid(b,memberIndex,m,txId,amountNum,source,verified);
+    await refreshBalance();
+    toast(verified?`✅ On-chain confirmed! TX: ${txId.substring(0,14)}...`:`⚠️ TX submitted, verification pending. TX: ${txId.substring(0,14)}...`,'success');
+  }catch(e){
+    if(e?.message?.includes('rejected')||e?.message?.includes('cancel')){
+      toast('Transaction rejected in Pera Wallet','info');
+    } else {
+      toast('Transaction failed: '+e.message,'error');
+      console.error('payMember tx error:',e);
+    }
+  }
+}
+
+// ════════════════════════════════════════════
+// SIGN & SEND via Pera Wallet
+// ════════════════════════════════════════════
+async function signAndSendTxn(txn, label){
+  const client=getAlgodClient();
+
+  if(peraWallet&&!isDemoMode){
+    try {
+      // Pera wallet v2 signing API
+      const signedTxns = await peraWallet.signTransaction([[{txn}]]);
+      const result = await client.sendRawTransaction(signedTxns[0]).do();
+      await algosdk.waitForConfirmation(client, result.txid, 4);
+      return result.txid;
+    } catch(e) {
+      if(e?.message?.includes('rejected')||e?.message?.includes('cancel')){
+        throw new Error('Transaction rejected in Pera Wallet');
+      }
+      throw e;
+    }
+  }
+
+  // Fallback for demo mode
+  return 'TX'+Date.now();
+}
+
+// ════════════════════════════════════════════
+// CHAIN VERIFICATION
+// ════════════════════════════════════════════
+async function verifyTxOnChain(txId){
+  if(isDemoMode)return true;
+  try{
+    const res=await fetch(`${INDEXER_URL}/v2/transactions/${txId}`,{
+      headers:{'Accept':'application/json'}
+    });
+    if(!res.ok)return false;
+    const data=await res.json();
+    return !!(data&&data.transaction&&data.transaction.id);
+  }catch(e){
+    console.warn('Chain verify failed:',e);
+    return false;
+  }
+}
+
+function _markMemberPaid(b,memberIndex,m,txId,amountAlgo,source,chainVerified){
+  b.members[memberIndex]={...m,paid:true,txId,paidAt:new Date().toISOString(),chainVerified:!!chainVerified};
+  const payerNameLower=(b.payerName||'').toLowerCase();
+  const billable=payerNameLower?b.members.filter(x=>x.name.toLowerCase()!==payerNameLower):b.members;
+  if(billable.every(x=>x.paid))b.status='SETTLED';
+  if(source==='own'||!source){
+    const allBills=getMyBills();
+    const idx=allBills.findIndex(x=>x.id===b.id);
+    if(idx>-1){allBills[idx]=b;db.set(billsKey(),allBills);}
+  }
+  saveSharedBill(b);
+  if(isDemoMode){ walletBal=Math.max(0,parseFloat((walletBal-amountAlgo).toFixed(4))); }
+  const assetLabel=getAssetLabel(b);
+  addTx({
+    type:'payment',
+    label:`Paid: ${b.title} (${m.name})${b.payerName?' → '+b.payerName:''}`,
+    amount:amountAlgo.toFixed(4),
+    assetLabel,
+    icon:'💸',dir:'out',txId,
+    onChain:!isDemoMode,
+    chainVerified:!!chainVerified,
+    explorerUrl:!isDemoMode?EXPLORER_BASE+txId:null
+  });
+  updateWalletUI(); renderBills(); renderOverview();
+}
+
+// ════════════════════════════════════════════
+// SEND ALGO / ASA
+// ════════════════════════════════════════════
+async function sendAlgo(){
+  const addr=document.getElementById('s-addr').value.trim();
+  const amt=parseFloat(document.getElementById('s-amt').value);
+  const note=document.getElementById('s-note').value.trim();
+  const assetVal=document.getElementById('s-asset').value;
+  const isASA=assetVal&&assetVal!=='ALGO';
+  const assetLabel=isASA?(asaBalances[assetVal]?.unitName||'ASA '+assetVal):'ALGO';
+  const checkEl=document.getElementById('send-optin-check');
+
+  if(!addr||isNaN(amt)||amt<=0){toast('Enter address and amount','error');return;}
+  if(!isDemoMode){ try{algosdk.decodeAddress(addr);}catch(e){toast('Invalid Algorand address','error');return;} }
+
+  if(!isDemoMode&&isASA){
+    if(checkEl)checkEl.innerHTML='<span style="color:var(--amber);font-size:.82rem;">⏳ Checking recipient opt-in...</span>';
+    const optedIn=await checkRecipientOptedIn(addr,parseInt(assetVal));
+    if(checkEl)checkEl.innerHTML=optedIn
+      ?'<span style="color:var(--green);font-size:.82rem;">✅ Recipient is opted into '+esc(assetLabel)+'</span>'
+      :'<span style="color:var(--red);font-size:.82rem;">❌ Recipient not opted into '+esc(assetLabel)+' — transaction will fail</span>';
+    if(!optedIn){return;}
+  } else if(checkEl){ checkEl.innerHTML=''; }
+
+  const balance=isASA?(asaBalances[assetVal]?.amount||0):walletBal;
+  if(amt>balance){toast(`Insufficient ${assetLabel} balance`,'error');return;}
+
+  const confirmed=await showConfirm('Confirm Send',`Send ${amt} ${assetLabel} to ${addr.substring(0,16)}...?\n\n${note?'Note: '+note:'No note.'}\n\nThis cannot be undone.`);
+  if(!confirmed)return;
+
+  if(isDemoMode){
+    if(isASA&&asaBalances[assetVal]){asaBalances[assetVal].amount=Math.max(0,asaBalances[assetVal].amount-amt);}
+    else{walletBal=Math.max(0,parseFloat((walletBal-amt).toFixed(4)));}
+    const txId='DEMOSEND'+Math.random().toString(36).substr(2,18).toUpperCase();
+    addTx({type:'payment',label:note||'Sent to '+addr.substring(0,12)+'...',amount:amt.toFixed(4),assetLabel,icon:'↗',dir:'out',txId});
+    closeModal('modal-send'); updateWalletUI();
+    toast(`🧪 Demo sent ${amt} ${assetLabel}!`,'success'); return;
+  }
+
+  try{
+    toast('⏳ Check your Pera Wallet app to sign the transaction...','info');
+    const client=getAlgodClient();
+    if(!client){toast('Algorand SDK not ready','error');return;}
+    const params=await client.getTransactionParams().do();
+    let txn;
+    if(isASA){
+      txn=algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
+        sender:walletAddr,receiver:addr,
+        amount:Math.round(amt*(10**(asaBalances[assetVal]?.decimals||0))),
+        assetIndex:parseInt(assetVal),
+        note:note?new TextEncoder().encode(note):undefined,
+        suggestedParams:params
+      });
+    } else {
+      txn=algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+        sender:walletAddr,receiver:addr,
+        amount:Math.round(amt*1_000_000),
+        note:note?new TextEncoder().encode(note):undefined,
+        suggestedParams:params
+      });
+    }
+    const txId=await signAndSendTxn(txn,note||'Manual send');
+    const verified=await verifyTxOnChain(txId);
+    addTx({type:'payment',label:note||'Sent to '+addr.substring(0,12)+'...',amount:amt.toFixed(4),assetLabel,icon:'↗',dir:'out',txId,onChain:true,chainVerified:verified,explorerUrl:EXPLORER_BASE+txId});
+    closeModal('modal-send');
+    await refreshBalance();
+    toast(`✅ Sent ${amt} ${assetLabel} on-chain! TX: ${txId.substring(0,12)}...`,'success');
+  }catch(e){
+    if(e?.message?.includes('rejected')||e?.message?.includes('cancel')){
+      toast('Transaction rejected in Pera Wallet','info');
+    } else {
+      toast('Send failed: '+e.message,'error');
+    }
+  }
+}
+
+// ════════════════════════════════════════════
+// SAVINGS
+// ════════════════════════════════════════════
+function getMyGoals(){ return db.get('sb_goals_'+currentUser.email,[]); }
+function createGoal(){
+  const name=document.getElementById('g-name').value.trim();
+  const target=parseFloat(document.getElementById('g-target').value);
+  const saved=parseFloat(document.getElementById('g-saved').value)||0;
+  const deadline=document.getElementById('g-deadline').value;
+  if(!name||isNaN(target)||target<=0){toast('Enter name and target','error');return;}
+  const goals=getMyGoals();
+  goals.push({id:Date.now().toString(),name,target,saved,deadline,createdAt:new Date().toISOString()});
+  db.set('sb_goals_'+currentUser.email,goals);
+  closeModal('modal-goal');
+  ['g-name','g-target','g-saved','g-deadline'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  renderSavings(); toast('Goal saved!','success');
+}
+function renderSavings(){
+  const goals=getMyGoals();
+  const totalSaved=goals.reduce((s,g)=>s+(g.saved||0),0);
+  const totalTarget=goals.reduce((s,g)=>s+g.target,0);
+  const pct=totalTarget>0?Math.min(100,Math.round(totalSaved/totalTarget*100)):0;
+  const st=document.getElementById('sav-total');if(st)st.textContent=totalSaved.toFixed(2)+' ALGO';
+  const sp=document.getElementById('sav-pct');if(sp)sp.textContent=pct+'%';
+  const sb=document.getElementById('sav-bar');if(sb)sb.style.width=pct+'%';
+  const list=document.getElementById('goals-list');if(!list)return;
+  if(!goals.length){list.innerHTML=emptyHTML('🏦','No goals yet. Add one!');return;}
+  list.innerHTML=goals.map(g=>{
+    const p=Math.min(100,Math.round((g.saved||0)/g.target*100));
+    return `<div class="goal-card">
+      <div class="goal-name">${esc(g.name)}</div>
+      <div class="goal-meta">${(g.saved||0).toFixed(2)} / ${g.target.toFixed(2)} ALGO${g.deadline?' · Due '+new Date(g.deadline).toLocaleDateString():''}</div>
+      <div class="goal-bar-track" style="margin-top:10px;"><div class="goal-bar-fill" style="width:${p}%"></div></div>
+      <div style="font-size:.75rem;color:var(--muted);text-align:right;margin-top:4px;">${p}% complete</div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+// HISTORY
+// ════════════════════════════════════════════
+function renderHist(filter){
+  let txs=getMyTxs();
+  if(filter==='out')txs=txs.filter(t=>t.dir==='out');
+  if(filter==='in')txs=txs.filter(t=>t.dir==='in');
+  if(filter==='bill')txs=txs.filter(t=>t.type==='bill');
+  const el=document.getElementById('hist-list');if(!el)return;
+  el.innerHTML=txs.length?txs.map(txRow).join(''):emptyHTML('📜','Nothing here yet');
+}
+function filterHist(filter,btn){
+  document.querySelectorAll('#section-history .wallet-tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active'); renderHist(filter);
+}
+
+// ════════════════════════════════════════════
+// OVERVIEW
+// ════════════════════════════════════════════
+function renderOverview(){
+  if(!currentUser)return;
+  const bills=getMyBills(),txs=getMyTxs(),goals=getMyGoals();
+  const active=bills.filter(b=>b.status==='ACTIVE').length;
+  const spent=txs.filter(t=>t.dir==='out').reduce((s,t)=>s+parseFloat(t.amount||0),0);
+  const chainVerified=txs.filter(t=>t.chainVerified).length;
+  const statsEl=document.getElementById('ov-stats');
+  if(statsEl)statsEl.innerHTML=`
+    <div class="stat-card"><div class="label">Wallet Balance</div><div class="val purple">${walletConnected?walletBal.toFixed(2)+' ALGO':'—'}</div><div class="delta">${walletConnected?(isDemoMode?'🧪 Demo':'⚡ '+NETWORK):'Not connected'}</div></div>
+    <div class="stat-card"><div class="label">Active Bills</div><div class="val">${active}</div><div class="delta">${bills.length} total</div></div>
+    <div class="stat-card"><div class="label">Total Paid</div><div class="val red">${spent.toFixed(2)} ALGO</div><div class="delta">All time</div></div>
+    <div class="stat-card"><div class="label">Chain Verified TXs</div><div class="val green">${chainVerified}</div><div class="delta">On-chain confirmed</div></div>`;
+  const ob=document.getElementById('ov-bills');
+  if(ob)ob.innerHTML=bills.length?bills.slice(0,4).map(b=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);"><span style="font-size:.86rem;">${esc(b.title)}</span><span class="badge badge-${b.status.toLowerCase()}">${b.status}</span></div>`).join(''):emptyHTML('📋','No bills yet');
+  const ot=document.getElementById('ov-txs');
+  if(ot)ot.innerHTML=txs.length?txs.slice(0,5).map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);"><span style="font-size:.84rem;">${t.icon||'↔'} ${esc(t.label)}</span><span style="font-size:.82rem;color:${t.dir==='out'?'var(--red)':t.dir==='in'?'var(--green)':'var(--muted)'};">${t.dir==='out'?'-':t.dir==='in'?'+':''}${t.amount} ${t.assetLabel||'ALGO'}</span></div>`).join(''):emptyHTML('↔','No transactions');
+}
+
+// ════════════════════════════════════════════
+// WALLET SECTION
+// ════════════════════════════════════════════
+function renderWallet(){ updateWalletUI(); checkProtocol(); }
+function switchWalletTab(tab,idx){
+  const tabs=document.querySelectorAll('#wallet-subtabs .wallet-tab');
+  tabs.forEach(t=>t.classList.remove('active'));
+  if(tabs[idx])tabs[idx].classList.add('active');
+  document.querySelectorAll('.wallet-panel').forEach(p=>p.classList.remove('active'));
+  const panel=document.getElementById('wp-'+tab);if(panel)panel.classList.add('active');
+  if(tab==='balance')renderWalletBalStats();
+  if(tab==='asa')renderASAList();
+  if(tab==='transactions')renderWalletTxs();
+  if(tab==='owe')renderOweOwed();
+  if(tab==='payments')renderPayments();
+}
+
+// ════════════════════════════════════════════
+// ADMIN
+// ════════════════════════════════════════════
+function renderAdmin(){
+  if(!isAdmin())return;
+  const users=db.get('sb_users',[]);
+  const allBills=[];
+  users.forEach(u=>{ const uBills=db.get(billsKey(u.email),[]); uBills.forEach(b=>allBills.push({...b,_owner:u.email})); });
+  const allTxs=[];
+  users.forEach(u=>{ const txs=db.get('sb_txs_'+u.email,[]); txs.forEach(t=>allTxs.push({...t,userEmail:u.email,userName:u.name})); });
+  allTxs.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const totalPaid=allTxs.filter(t=>t.dir==='out').reduce((s,t)=>s+parseFloat(t.amount||0),0);
+  const onChainTxs=allTxs.filter(t=>t.onChain).length;
+  const chainVerified=allTxs.filter(t=>t.chainVerified).length;
+  const asaBills=allBills.filter(b=>b.assetId&&b.assetId!=='ALGO').length;
+  const statsEl=document.getElementById('admin-stats');
+  if(statsEl)statsEl.innerHTML=`
+    <div class="admin-stat"><div class="admin-stat-val">${users.length}</div><div class="admin-stat-label">Registered Users</div></div>
+    <div class="admin-stat"><div class="admin-stat-val">${allBills.length}</div><div class="admin-stat-label">Total Bills</div></div>
+    <div class="admin-stat"><div class="admin-stat-val" style="color:var(--blue);">${asaBills}</div><div class="admin-stat-label">ASA Bills 🪙</div></div>
+    <div class="admin-stat"><div class="admin-stat-val">${allBills.filter(b=>b.status==='SETTLED').length}</div><div class="admin-stat-label">Settled Bills</div></div>
+    <div class="admin-stat"><div class="admin-stat-val">${totalPaid.toFixed(1)}</div><div class="admin-stat-label">ALGO Transacted</div></div>
+    <div class="admin-stat"><div class="admin-stat-val" style="color:var(--green);">${chainVerified}/${onChainTxs}</div><div class="admin-stat-label">Chain Verified ⛓️</div></div>`;
+  const ub=document.getElementById('admin-users-body');
+  if(ub)ub.innerHTML=users.length?users.map(u=>{
+    const uBills=db.get(billsKey(u.email),[]).length;
+    const uTxs=db.get('sb_txs_'+u.email,[]).length;
+    return `<tr><td><strong>${esc(u.name)}</strong></td><td style="color:var(--muted);font-size:.82rem;">${esc(u.email)}</td><td>${uBills}</td><td>${uTxs}</td><td style="color:var(--muted);font-size:.78rem;">${u.joinedAt?new Date(u.joinedAt).toLocaleDateString():'—'}</td></tr>`;
+  }).join(''):`<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">No users yet</td></tr>`;
+  const bb=document.getElementById('admin-bills-body');
+  if(bb)bb.innerHTML=allBills.length?allBills.slice(0,50).map(b=>`
+    <tr>
+      <td><strong>${esc(b.title)}</strong>${b.payerName?`<br/><span style="font-size:.74rem;color:var(--green);">💳 ${esc(b.payerName)}</span>`:''}</td>
+      <td style="font-size:.82rem;color:var(--muted);">${esc(b.creatorEmail)}</td>
+      <td><span class="${b.assetId&&b.assetId!=='ALGO'?'badge badge-asa':''}">🪙 ${esc(b.assetId||'ALGO')}</span></td>
+      <td>${b.totalAmount}</td>
+      <td>${b.members.length}</td>
+      <td><span class="badge badge-${b.status.toLowerCase()}">${b.status}</span></td>
+    </tr>`).join(''):`<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">No bills yet</td></tr>`;
+  const tb=document.getElementById('admin-txs-body');
+  if(tb)tb.innerHTML=allTxs.length?allTxs.slice(0,100).map(t=>`
+    <tr>
+      <td style="font-size:.82rem;">${esc(t.userName||t.userEmail)}</td>
+      <td>${t.icon||'↔'} ${esc(t.label)}</td>
+      <td style="color:var(--${t.dir==='out'?'red':t.dir==='in'?'green':'muted'});">${t.dir==='out'?'-':t.dir==='in'?'+':''}${t.amount} ${t.assetLabel||'ALGO'}</td>
+      <td><span class="badge badge-${t.dir==='out'?'pending':t.dir==='in'?'settled':'active'}" style="font-size:.7rem;">${t.onChain?'⚡ on-chain':t.type||t.dir}</span></td>
+      <td>${t.chainVerified?'<span style="color:var(--green);font-size:.78rem;">⛓️ Verified</span>':t.onChain?'<span style="color:var(--amber);font-size:.78rem;">⏳ Pending</span>':'<span style="color:var(--muted);font-size:.78rem;">Demo/Off-chain</span>'}</td>
+      <td style="font-size:.74rem;">${t.txId?(t.explorerUrl?`<a href="${t.explorerUrl}" target="_blank" class="txid-link">🔗 ${t.txId.substring(0,12)}...</a>`:t.txId.substring(0,14)+'...'):'—'}</td>
+      <td style="font-size:.78rem;color:var(--muted);">${t.date?new Date(t.date).toLocaleString():'—'}</td>
+    </tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">No transactions yet</td></tr>`;
+}
+
+// ════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════
+function txRow(tx){
+  const out=tx.dir==='out',inn=tx.dir==='in';
+  const assetLabel=tx.assetLabel||'ALGO';
+  const explorerLink=tx.explorerUrl?`<a href="${tx.explorerUrl}" target="_blank" class="txid-link">🔗 View on Pera Explorer</a>`:'';
+  const verifyBadge=tx.chainVerified?'<small style="color:var(--green);">⛓️ Chain verified</small>':tx.onChain?'<small style="color:var(--amber);">⏳ Verification pending</small>':'';
+  return `<div class="tx-row">
+    <div class="tx-left">
+      <div class="tx-icon" style="background:rgba(${out?'248,113,113':inn?'34,211,165':'167,139,250'},.1);color:var(--${out?'red':inn?'green':'p3'});">${tx.icon||'↔'}</div>
+      <div class="tx-info">
+        <strong>${esc(tx.label)}</strong>
+        <small>${tx.date?new Date(tx.date).toLocaleString():''}${tx.txId?' · TX: '+tx.txId.substring(0,12)+'...':''}</small>
+        ${explorerLink?`<small>${explorerLink}</small>`:''}
+        ${verifyBadge}
+      </div>
+    </div>
+    <div class="tx-amount" style="color:var(--${out?'red':inn?'green':'muted'});">${out?'-':inn?'+':''}${tx.amount} ${assetLabel}</div>
+  </div>`;
+}
+function emptyHTML(icon,text){ return `<div class="empty-state"><span class="icon">${icon}</span><p>${text}</p></div>`; }
+function esc(str){ if(!str)return''; return str.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function toast(msg,type='info'){ const d=document.createElement('div'); d.className='toast '+type; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(),3800); }
+
+// ════════════════════════════════════════════
+// ON LOAD — try to restore Pera session
+// ════════════════════════════════════════════
+window.addEventListener('load', () => {
+  // Small delay to ensure SDK is fully loaded before attempting reconnect
+  setTimeout(tryReconnectPera, 800);
+});
+</script>
+</body>
+</html>
